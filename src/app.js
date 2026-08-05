@@ -160,14 +160,17 @@ function selectFile(file) {
     return;
   }
   if (!isIpktFileName(file.name)) {
+    clearApplication();
     setStatus('Choose a file whose name ends in .ipkt.', 'error');
     return;
   }
   if (file.size === 0) {
+    clearApplication();
     setStatus('The selected file is empty.', 'error');
     return;
   }
   if (file.size > DEFAULT_LIMITS.maxFileSize) {
+    clearApplication();
     setStatus('The selected file exceeds the 10 MB safety limit.', 'error');
     return;
   }
@@ -331,7 +334,7 @@ function downloadOutput() {
 }
 
 function clearApplication() {
-  state.cancelRequested = true;
+  state.cancelRequested = state.isBusy;
   state.file = null;
   state.outputText = '';
   state.selectionVersion += 1;

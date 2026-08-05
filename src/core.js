@@ -31,9 +31,9 @@ export function validateMapping(mapping) {
 
 export function normalizePointName(value) {
   return String(value ?? '')
-    .replace(/[\u0000-\u001F\u007F]/g, '')
     .trim()
     .replace(/\s+/g, '-')
+    .replace(/[\u0000-\u001F\u007F]/g, '')
     .replace(/^-+|-+$/g, '');
 }
 

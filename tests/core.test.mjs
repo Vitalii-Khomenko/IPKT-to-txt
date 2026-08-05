@@ -30,6 +30,7 @@ test('validates complete, unique, non-negative mappings', () => {
 
 test('normalizes point names and strict decimal coordinates', () => {
   assert.equal(normalizePointName('  2970CV  2069  '), '2970CV-2069');
+  assert.equal(normalizePointName('2970CV' + String.fromCharCode(9) + '2069'), '2970CV-2069');
   assert.equal(normalizePointName('A\u0000 B'), 'A-B');
   assert.equal(normalizeCoordinate(' 12,50 '), '12.50');
   assert.equal(normalizeCoordinate('12.5.6'), null);
