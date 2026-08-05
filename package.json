@@ -1,0 +1,15 @@
+{
+  "name": "ipkt-to-txt-converter",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Offline, dependency-free IPKT to TXT converter.",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test",
+    "check": "npm run build && npm test"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

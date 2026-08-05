@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="__CSP__">
+  <meta name="description" content="Offline converter for IPKT point files.">
+  <title>IPKT to TXT Converter</title>
+  <style>__STYLES__</style>
+</head>
+<body>
+  <main class="container">
+    <header class="header">
+      <div>
+        <h1>IPKT to TXT Converter</h1>
+        <p class="intro">Convert local IPKT point data into a clean TXT file. Files never leave your device.</p>
+      </div>
+      <button id="themeToggle" class="button secondary" type="button" aria-pressed="false">Switch to dark mode</button>
+    </header>
+
+    <input id="fileInput" class="visually-hidden" type="file" accept=".ipkt,application/octet-stream">
+    <button id="dropZone" class="drop-zone" type="button" aria-describedby="dropZoneHint">
+      <span class="drop-icon" aria-hidden="true">📄</span>
+      <span class="drop-title">Choose an IPKT file or drop it here</span>
+      <span id="dropZoneHint" class="drop-hint">Maximum file size: 10 MB. UTF-8 and Windows-1251 are supported.</span>
+    </button>
+    <p id="status" class="status" role="status" aria-live="polite">Choose an .ipkt file to begin.</p>
+
+    <section class="card" aria-labelledby="mappingTitle">
+      <h2 id="mappingTitle">Column mapping</h2>
+      <p class="helper">Use zero-based pipe-separated column indexes. Auto-detect recognizes the common YXZ marker layout; always verify the sample row.</p>
+      <div class="mapping-grid">
+        <label for="encoding">Text encoding
+          <select id="encoding">
+            <option value="auto">Auto (UTF-8, then Windows-1251)</option>
+            <option value="utf-8">UTF-8</option>
+            <option value="windows-1251">Windows-1251</option>
+          </select>
+        </label>
+        <label for="colPoint">Point name
+          <input id="colPoint" type="number" min="0" step="1" value="6" inputmode="numeric">
+        </label>
+        <label for="colX">X coordinate
+          <input id="colX" type="number" min="0" step="1" value="8" inputmode="numeric">
+        </label>
+        <label for="colY">Y coordinate
+          <input id="colY" type="number" min="0" step="1" value="9" inputmode="numeric">
+        </label>
+        <label for="colZ">Z coordinate
+          <input id="colZ" type="number" min="0" step="1" value="10" inputmode="numeric">
+        </label>
+      </div>
+      <div class="actions">
+        <button id="autoDetectBtn" class="button" type="button">Auto-detect columns</button>
+        <button id="saveSettingsBtn" class="button secondary" type="button">Save settings</button>
+      </div>
+    </section>
+
+    <section id="sampleSection" class="card" aria-labelledby="sampleTitle" hidden>
+      <h2 id="sampleTitle">Sample row</h2>
+      <p class="helper">Choose a field below, then tap a cell to assign its column index.</p>
+      <label for="sampleTarget">Assign selected cell to
+        <select id="sampleTarget">
+          <option value="point">Point name</option>
+          <option value="x">X coordinate</option>
+          <option value="y">Y coordinate</option>
+          <option value="z">Z coordinate</option>
+        </select>
+      </label>
+      <div id="sampleCells" class="sample-grid" aria-label="Sample IPKT columns"></div>
+    </section>
+
+    <section class="card" aria-labelledby="outputTitle">
+      <h2 id="outputTitle">Output</h2>
+      <div class="output-controls">
+        <label for="outName">Download filename
+          <input id="outName" type="text" maxlength="120" placeholder="results.txt">
+        </label>
+        <div class="progress-wrap">
+          <label for="progress">Processing progress</label>
+          <progress id="progress" value="0" max="100"></progress>
+        </div>
+      </div>
+      <div class="actions">
+        <button id="processBtn" class="button" type="button">Process file</button>
+        <button id="cancelBtn" class="button secondary" type="button" disabled>Cancel</button>
+        <button id="downloadBtn" class="button" type="button" disabled>Download TXT</button>
+        <button id="clearBtn" class="button danger" type="button" disabled>Clear</button>
+      </div>
+      <p id="resultSummary" class="helper">No file has been processed.</p>
+      <label class="preview-label" for="preview">Preview (first 50 rows)</label>
+      <textarea id="preview" readonly>No file has been processed.</textarea>
+    </section>
+  </main>
+  <script>__SCRIPT__</script>
+</body>
+</html>
