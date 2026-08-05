@@ -1,643 +1,1034 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-  <title>IPKT → TXT Converter</title>
-  <style>
-    /* Base layout */
-    :root{--gap:10px;--bg:#fff;--muted:#666;--accent:#2b9;--btn-text:#fff}
-    html,body{height:100%;margin:0;background:var(--bg);-webkit-text-size-adjust:100%}
-    body{font-family:Segoe UI, Roboto, Arial, sans-serif; padding:18px; max-width:960px;margin:0 auto;box-sizing:border-box}
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; connect-src 'none'; form-action 'none'; img-src 'self' data:; object-src 'none'; script-src 'sha256-cibuyzW3TqLa5EEPoHr+GE3Wy8uYqd8estnX/MKeYT4='; style-src 'sha256-rU7By/qRmBKELlMDxs5u7xsKdM1WjrBvtaETAQxhIp0='; worker-src 'none'">
+  <meta name="description" content="Offline converter for IPKT point files.">
+  <title>IPKT to TXT Converter</title>
+  <style>:root {
+  --background: #f3f7fb;
+  --surface: #ffffff;
+  --surface-muted: #eef3f8;
+  --text: #18212f;
+  --text-muted: #52657a;
+  --border: #c5d1df;
+  --primary: #0759b8;
+  --primary-hover: #03468f;
+  --danger: #b42318;
+  --danger-hover: #8f1d15;
+  --success: #087443;
+  --warning: #9a6700;
+  --shadow: 0 8px 24px rgb(24 33 47 / 12%);
+  color-scheme: light;
+}
 
-    h1{font-size:20px;margin:0 0 8px}
-    .small{font-size:13px;color:var(--muted);margin:0 0 12px}
+:root[data-theme="dark"] {
+  --background: #101721;
+  --surface: #18212f;
+  --surface-muted: #243247;
+  --text: #f3f6fa;
+  --text-muted: #b7c4d5;
+  --border: #506176;
+  --primary: #69a7ff;
+  --primary-hover: #9cc5ff;
+  --danger: #ff8c83;
+  --danger-hover: #ffb4ae;
+  --success: #75d7a2;
+  --warning: #ffd08a;
+  --shadow: 0 8px 24px rgb(0 0 0 / 30%);
+  color-scheme: dark;
+}
 
-    /* Controls area */
-    .controls{display:flex;gap:var(--gap);align-items:center}
-    .controls input[type="file"]{flex:0 0 auto}
-    .controls input[type="text"]{flex:1 1 auto;padding:10px;border-radius:6px;border:1px solid #ddd}
+* {
+  box-sizing: border-box;
+}
 
-    /* Buttons */
-    .btn{padding:10px 14px;border-radius:8px;border:none;background:var(--accent);color:var(--btn-text);cursor:pointer;font-weight:600}
-    .btn.secondary{background:#4a90e2}
-    .btn[disabled]{opacity:0.55;cursor:not-allowed}
+body {
+  min-width: 320px;
+  margin: 0;
+  background: var(--background);
+  color: var(--text);
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  line-height: 1.5;
+}
 
-    /* Preview */
-    pre{background:#f7f7f7;padding:10px;border:1px solid #eee;white-space:pre-wrap;border-radius:6px;margin-top:12px;max-height:46vh;overflow:auto}
-    .meta{margin-top:8px;color:var(--muted);font-size:13px}
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
 
-  .settings{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
-  .settings label{font-size:13px;color:var(--muted)}
-  .settings .group{display:flex;gap:6px;align-items:center}
-  .settings input[type="number"]{width:84px;padding:8px;border-radius:6px;border:1px solid #ddd}
-  .autoDetectRow{width:100%;display:flex;justify-content:flex-start;padding-top:6px}
-    select{padding:8px;border-radius:6px;border:1px solid #ddd}
+button,
+input,
+select {
+  cursor: pointer;
+}
 
-    .row{display:flex;gap:12px;align-items:center}
+button:disabled,
+input:disabled,
+select:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
 
-    progress{width:100%;height:14px}
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 2px;
+}
 
-    /* Mobile optimizations */
-    @media (max-width:720px){
-      body{padding:14px}
-      .controls{flex-direction:column;align-items:stretch}
-      .controls input[type="file"]{width:100%}
-      .controls input[type="text"]{width:100%}
-      .btn{width:100%;padding:14px;font-size:16px;border-radius:10px}
-      pre{font-size:14px;max-height:50vh}
-      h1{font-size:18px}
-      .small{font-size:14px}
-  .settings{flex-direction:column}
-      .row{flex-direction:column;align-items:stretch}
-    }
+.container {
+  width: min(1050px, calc(100% - 2rem));
+  margin: 1.5rem auto;
+  padding: clamp(1rem, 3vw, 2rem);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
 
-    /* Extra small screen tuning for phones like Samsung A55 (360-412dp wide) */
-    @media (max-width:420px){
-      body{max-width:420px;padding:12px}
-      h1{font-size:17px}
-      .small{font-size:15px}
-      .controls input[type="text"]{font-size:15px;padding:12px}
-  /* make number inputs wide enough for two digits on small phones */
-  .settings input[type="number"]{width:36px;padding:8px}
-  .autoDetectRow{justify-content:center}
-      #sampleRaw, #preview{font-size:13px}
-      .btn{padding:12px;font-size:17px}
-      progress{height:12px}
-    }
+.header {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 1rem;
+}
 
-    /* Safe area spacing for phones with notch */
-    @supports(padding: max(0px)){body{padding-top:calc(18px + env(safe-area-inset-top));padding-bottom:calc(18px + env(safe-area-inset-bottom));}}
-  </style>
+h1,
+h2,
+p {
+  margin-top: 0;
+}
+
+h1 {
+  margin-bottom: 0.25rem;
+  font-size: clamp(1.5rem, 4vw, 2.1rem);
+}
+
+h2 {
+  font-size: 1.1rem;
+}
+
+.intro,
+.helper {
+  color: var(--text-muted);
+}
+
+.button {
+  padding: 0.65rem 0.95rem;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: #ffffff;
+  background: var(--primary);
+  font-weight: 700;
+  transition: background-color 160ms ease, transform 160ms ease;
+}
+
+.button:hover {
+  background: var(--primary-hover);
+}
+
+.button.secondary {
+  border-color: var(--border);
+  color: var(--text);
+  background: var(--surface-muted);
+}
+
+.button.secondary:hover {
+  background: var(--border);
+}
+
+.button.danger {
+  background: var(--danger);
+}
+
+.button.danger:hover {
+  background: var(--danger-hover);
+}
+
+.drop-zone {
+  display: grid;
+  width: 100%;
+  min-height: 170px;
+  place-items: center;
+  gap: 0.5rem;
+  margin-top: 1rem;
+  padding: 1.5rem;
+  border: 2px dashed var(--border);
+  border-radius: 10px;
+  color: var(--text);
+  background: var(--surface-muted);
+  text-align: center;
+  transition: background-color 160ms ease, border-color 160ms ease, transform 160ms ease;
+}
+
+.drop-zone:hover,
+.drop-zone.drag-over {
+  border-color: var(--primary);
+  background: var(--surface);
+  transform: translateY(-2px);
+}
+
+.drop-icon {
+  font-size: 2rem;
+}
+
+.drop-title {
+  font-weight: 800;
+}
+
+.drop-hint {
+  color: var(--text-muted);
+  font-size: 0.9rem;
+}
+
+.status {
+  min-height: 1.5rem;
+  margin: 0.75rem 0 1rem;
+  color: var(--text-muted);
+}
+
+.status[data-status="success"] {
+  color: var(--success);
+}
+
+.status[data-status="warning"] {
+  color: var(--warning);
+}
+
+.status[data-status="error"] {
+  color: var(--danger);
+}
+
+.card {
+  margin: 1rem 0;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.mapping-grid,
+.output-controls {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+  gap: 0.75rem;
+}
+
+label {
+  display: grid;
+  gap: 0.35rem;
+  font-weight: 700;
+}
+
+input,
+select,
+textarea {
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text);
+  background: var(--surface);
+}
+
+input,
+select {
+  min-height: 2.5rem;
+  padding: 0.5rem 0.6rem;
+}
+
+.actions {
+  display: flex;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+  margin-top: 1rem;
+}
+
+.sample-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.sample-cell {
+  overflow: hidden;
+  padding: 0.6rem;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text);
+  background: var(--surface-muted);
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sample-cell:hover {
+  border-color: var(--primary);
+}
+
+.progress-wrap {
+  display: grid;
+  align-content: end;
+  gap: 0.35rem;
+}
+
+progress {
+  width: 100%;
+  height: 1.2rem;
+}
+
+.preview-label {
+  margin-top: 1rem;
+}
+
+textarea {
+  min-height: 220px;
+  margin-top: 0.35rem;
+  padding: 0.75rem;
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  resize: vertical;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  clip-path: inset(50%);
+}
+
+@media (max-width: 640px) {
+  .container {
+    width: min(100% - 1rem, 1050px);
+    margin: 0.5rem auto;
+  }
+
+  .header {
+    flex-direction: column;
+  }
+
+  .header .button {
+    width: 100%;
+  }
+
+  .actions .button {
+    flex: 1 1 145px;
+  }
+}
+</style>
 </head>
 <body>
-  <h1>IPKT → TXT Converter</h1>
-  <p class="small" id="tip">Select a <code>.ipkt</code> file. The tool extracts Punktnummer, RechtsWert, HochWert, Hohe and saves them in a TXT file similar to Results.txt.</p>
-
-  <div class="controls">
-    <input id="fileInput" type="file" accept=".ipkt,.IPKT" aria-label="IPKT file input" />
-    <input id="outName" type="text" placeholder="Output filename (optional).txt" aria-label="Output filename" />
-    <button id="processBtn" class="btn">Process</button>
-    <button id="downloadBtn" class="btn" disabled>Download TXT</button>
-  </div>
-
-  <div class="settings" aria-hidden="false">
-    <div class="group">
-      <label for="encoding">Encoding:</label>
-      <select id="encoding" title="Choose text encoding">
-        <option value="auto">Auto (try UTF-8, then Windows-1251)</option>
-        <option value="utf-8">UTF-8</option>
-        <option value="windows-1251">Windows-1251 (CP1251)</option>
-      </select>
-    </div>
-
-    <div class="group colsAndDetect">
-      <label>Columns (zero-based indexes):</label>
-      <input id="colPunkt" type="number" min="0" value="6" title="Index for Punktnummer" />
-      <input id="colX" type="number" min="0" value="8" title="Index for RechtsWert (X)" />
-      <input id="colY" type="number" min="0" value="9" title="Index for HochWert (Y)" />
-      <input id="colZ" type="number" min="0" value="10" title="Index for Hohe (Z)" />
-      <div class="autoDetectRow"><button id="autoDetectBtn" class="btn secondary" title="Try to detect columns automatically">Auto-detect</button></div>
-    </div>
-  </div>
-
-  <div class="meta" id="metaInfo">No file loaded.</div>
-
-  <div class="row" style="margin-top:8px">
-    <div style="flex:1">
-      <strong>Sample raw row (first data line):</strong>
-      <pre id="sampleRaw" style="background:#fff8e1;border:1px solid #f0e0b0;padding:8px;border-radius:6px;color:#222;">No sample loaded.</pre>
-      <strong>Preview (first 50 output lines):</strong>
-      <pre id="preview">No file loaded.</pre>
-    </div>
-    <div style="width:220px;min-width:160px">
-      <label>Progress</label>
-      <progress id="prog" value="0" max="100"></progress>
-      <div style="display:flex;gap:8px;margin-top:6px">
-        <button id="cancelBtn" class="btn" disabled>Cancel</button>
-        <button id="saveSettingsBtn" class="btn secondary">Save settings</button>
+  <main class="container">
+    <header class="header">
+      <div>
+        <h1>IPKT to TXT Converter</h1>
+        <p class="intro">Convert local IPKT point data into a clean TXT file. Files never leave your device.</p>
       </div>
-    </div>
-  </div>
+      <button id="themeToggle" class="button secondary" type="button" aria-pressed="false">Switch to dark mode</button>
+    </header>
 
-  <script>
-    // Mobile-friendly behavior improvements and parsing logic
-    const fileInput = document.getElementById('fileInput');
-    const processBtn = document.getElementById('processBtn');
-    const downloadBtn = document.getElementById('downloadBtn');
-    const preview = document.getElementById('preview');
-    const outName = document.getElementById('outName');
-    const metaInfo = document.getElementById('metaInfo');
-    const tip = document.getElementById('tip');
-    const encodingSelect = document.getElementById('encoding');
-    const colPunkt = document.getElementById('colPunkt');
-    const colX = document.getElementById('colX');
-    const colY = document.getElementById('colY');
-    const colZ = document.getElementById('colZ');
-    const autoDetectBtn = document.getElementById('autoDetectBtn');
-    const prog = document.getElementById('prog');
-    const cancelBtn = document.getElementById('cancelBtn');
-    const saveSettingsBtn = document.getElementById('saveSettingsBtn');
-    const sampleRaw = document.getElementById('sampleRaw');
+    <input id="fileInput" class="visually-hidden" type="file" accept=".ipkt,application/octet-stream">
+    <button id="dropZone" class="drop-zone" type="button" aria-describedby="dropZoneHint">
+      <span class="drop-icon" aria-hidden="true">📄</span>
+      <span class="drop-title">Choose an IPKT file or drop it here</span>
+      <span id="dropZoneHint" class="drop-hint">Maximum file size: 10 MB. UTF-8 and Windows-1251 are supported.</span>
+    </button>
+    <p id="status" class="status" role="status" aria-live="polite">Choose an .ipkt file to begin.</p>
 
-    let lastOutputText = '';
-    let lastBlobUrl = null;
-    let currentReader = null;
-    let cancelled = false;
+    <section class="card" aria-labelledby="mappingTitle">
+      <h2 id="mappingTitle">Column mapping</h2>
+      <p class="helper">Use zero-based pipe-separated column indexes. Auto-detect recognizes the common YXZ marker layout; always verify the sample row.</p>
+      <div class="mapping-grid">
+        <label for="encoding">Text encoding
+          <select id="encoding">
+            <option value="auto">Auto (UTF-8, then Windows-1251)</option>
+            <option value="utf-8">UTF-8</option>
+            <option value="windows-1251">Windows-1251</option>
+          </select>
+        </label>
+        <label for="colPoint">Point name
+          <input id="colPoint" type="number" min="0" step="1" value="6" inputmode="numeric">
+        </label>
+        <label for="colX">X coordinate
+          <input id="colX" type="number" min="0" step="1" value="8" inputmode="numeric">
+        </label>
+        <label for="colY">Y coordinate
+          <input id="colY" type="number" min="0" step="1" value="9" inputmode="numeric">
+        </label>
+        <label for="colZ">Z coordinate
+          <input id="colZ" type="number" min="0" step="1" value="10" inputmode="numeric">
+        </label>
+      </div>
+      <div class="actions">
+        <button id="autoDetectBtn" class="button" type="button">Auto-detect columns</button>
+        <button id="saveSettingsBtn" class="button secondary" type="button">Save settings</button>
+      </div>
+    </section>
 
-    // Show a mobile-specific tip when running on Android
-    const isAndroid = /Android/i.test(navigator.userAgent);
-    if (isAndroid) {
-      tip.textContent = 'Use the file picker to choose .ipkt from device storage. If file is in cloud, download it first to device.';
+    <section id="sampleSection" class="card" aria-labelledby="sampleTitle" hidden>
+      <h2 id="sampleTitle">Sample row</h2>
+      <p class="helper">Choose a field below, then tap a cell to assign its column index.</p>
+      <label for="sampleTarget">Assign selected cell to
+        <select id="sampleTarget">
+          <option value="point">Point name</option>
+          <option value="x">X coordinate</option>
+          <option value="y">Y coordinate</option>
+          <option value="z">Z coordinate</option>
+        </select>
+      </label>
+      <div id="sampleCells" class="sample-grid" aria-label="Sample IPKT columns"></div>
+    </section>
+
+    <section class="card" aria-labelledby="outputTitle">
+      <h2 id="outputTitle">Output</h2>
+      <div class="output-controls">
+        <label for="outName">Download filename
+          <input id="outName" type="text" maxlength="120" placeholder="results.txt">
+        </label>
+        <div class="progress-wrap">
+          <label for="progress">Processing progress</label>
+          <progress id="progress" value="0" max="100"></progress>
+        </div>
+      </div>
+      <div class="actions">
+        <button id="processBtn" class="button" type="button">Process file</button>
+        <button id="cancelBtn" class="button secondary" type="button" disabled>Cancel</button>
+        <button id="downloadBtn" class="button" type="button" disabled>Download TXT</button>
+        <button id="clearBtn" class="button danger" type="button" disabled>Clear</button>
+      </div>
+      <p id="resultSummary" class="helper">No file has been processed.</p>
+      <label class="preview-label" for="preview">Preview (first 50 rows)</label>
+      <textarea id="preview" readonly>No file has been processed.</textarea>
+    </section>
+  </main>
+  <script>const DEFAULT_LIMITS = Object.freeze({
+  maxFileSize: 10 * 1024 * 1024,
+  maxSampleBytes: 512 * 1024,
+  maxSampleRows: 400,
+  maxPreviewRows: 50,
+  maxOutputRows: 100000,
+  maxLineLength: 8192
+});
+
+const DECIMAL_PATTERN = /^[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+)$/;
+const DATA_ROW_SEPARATOR = '|';
+
+function validateMapping(mapping) {
+  const keys = ['point', 'x', 'y', 'z'];
+  const normalized = {};
+
+  for (const key of keys) {
+    const value = mapping?.[key];
+    if (!Number.isSafeInteger(value) || value < 0) {
+      return { valid: false, error: 'Every column index must be a non-negative integer.', mapping: null };
+    }
+    normalized[key] = value;
+  }
+
+  if (new Set(Object.values(normalized)).size !== keys.length) {
+    return { valid: false, error: 'Column indexes must be unique.', mapping: null };
+  }
+
+  return { valid: true, error: null, mapping: normalized };
+}
+
+function normalizePointName(value) {
+  return String(value ?? '')
+    .replace(/[\u0000-\u001F\u007F]/g, '')
+    .trim()
+    .replace(/\s+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+function normalizeCoordinate(value) {
+  const compact = String(value ?? '').replace(/\s+/g, '');
+  if (!DECIMAL_PATTERN.test(compact)) {
+    return null;
+  }
+  return compact.replace(',', '.');
+}
+
+function dataRowsFromText(text, limits = DEFAULT_LIMITS) {
+  if (typeof text !== 'string') {
+    throw new TypeError('IPKT content must be text.');
+  }
+
+  return text.split(/\r\n?|\n/).reduce((rows, rawLine, index) => {
+    const line = rawLine.trimEnd();
+    const trimmed = line.trimStart();
+    if (line && !trimmed.startsWith('#') && line.includes(DATA_ROW_SEPARATOR)) {
+      rows.push({ line, lineNumber: index + 1 });
+    }
+    return rows;
+  }, []);
+}
+
+function firstDataRow(text) {
+  const row = dataRowsFromText(text)[0];
+  return row ? row.line.split(DATA_ROW_SEPARATOR).map((value) => value.trim()) : [];
+}
+
+function parseIpkt(text, mapping, limits = DEFAULT_LIMITS) {
+  const mappingValidation = validateMapping(mapping);
+  if (!mappingValidation.valid) {
+    return { records: [], issues: [{ lineNumber: 0, reason: mappingValidation.error }] };
+  }
+
+  const records = [];
+  const issues = [];
+  const maximumIndex = Math.max(...Object.values(mappingValidation.mapping));
+
+  for (const row of dataRowsFromText(text, limits)) {
+    if (row.line.length > limits.maxLineLength) {
+      issues.push({ lineNumber: row.lineNumber, reason: 'Line exceeds the supported length.' });
+      continue;
     }
 
-    // Local storage keys
-    const LS_MAPPING = 'ipkt_column_map_v1';
-    const LS_ENCODING = 'ipkt_encoding_v1';
-
-    function loadSettings() {
-      try {
-        const map = JSON.parse(localStorage.getItem(LS_MAPPING));
-        if (map) {
-          colPunkt.value = map.punkt ?? colPunkt.value;
-          colX.value = map.x ?? colX.value;
-          colY.value = map.y ?? colY.value;
-          colZ.value = map.z ?? colZ.value;
-        }
-      } catch (e) { /* ignore */ }
-      try {
-        const enc = localStorage.getItem(LS_ENCODING);
-        if (enc) encodingSelect.value = enc;
-      } catch (e) {}
-    }
-    loadSettings();
-
-    function saveSettings() {
-      const map = { punkt: Number(colPunkt.value), x: Number(colX.value), y: Number(colY.value), z: Number(colZ.value) };
-      // validate uniqueness
-      if (!validateMappingIndexes(map)) { metaInfo.textContent = 'Invalid mapping: duplicate column indexes are not allowed.'; return; }
-      localStorage.setItem(LS_MAPPING, JSON.stringify(map));
-      localStorage.setItem(LS_ENCODING, encodingSelect.value);
-      metaInfo.textContent = 'Settings saved.';
+    const columns = row.line.split(DATA_ROW_SEPARATOR).map((value) => value.trim());
+    if (columns.length <= maximumIndex) {
+      issues.push({ lineNumber: row.lineNumber, reason: 'Line does not contain every mapped column.' });
+      continue;
     }
 
-    function validateMappingIndexes(map) {
-      const vals = [map.punkt, map.x, map.y, map.z].map(v => Number.isFinite(v) ? v : null);
-      const set = new Set();
-      for (const v of vals) {
-        if (v === null) continue;
-        if (set.has(v)) return false;
-        set.add(v);
-      }
-      return true;
+    const point = normalizePointName(columns[mappingValidation.mapping.point]);
+    const x = normalizeCoordinate(columns[mappingValidation.mapping.x]);
+    const y = normalizeCoordinate(columns[mappingValidation.mapping.y]);
+    const rawZ = columns[mappingValidation.mapping.z];
+    const z = rawZ ? normalizeCoordinate(rawZ) : '';
+
+    if (!point || !x || !y || (rawZ && !z)) {
+      issues.push({ lineNumber: row.lineNumber, reason: 'Point name or coordinate values are invalid.' });
+      continue;
     }
 
-    saveSettingsBtn.addEventListener('click', saveSettings);
+    records.push({ point, x, y, z });
+    if (records.length >= limits.maxOutputRows) {
+      issues.push({ lineNumber: row.lineNumber, reason: 'Output row limit was reached.' });
+      break;
+    }
+  }
 
-    function resetProgress() { prog.value = 0; cancelBtn.disabled = true; }
+  return { records, issues };
+}
 
-    // Heuristic auto-detect columns using first N data rows
-    function autoDetectColumnsFromText(text) {
-      const lines = text.split(/\r?\n/).map(l => l.trim()).filter(l => l && !l.startsWith('#') && l.indexOf('|') !== -1);
-      const sample = lines.slice(0, 400);
-      if (!sample.length) return null;
+function formatTxt(records) {
+  return records.map((record) => {
+    const fields = [record.point, record.x, record.y];
+    if (record.z) {
+      fields.push(record.z);
+    }
+    return fields.join(' ');
+  }).join('\n');
+}
 
-      // Quick pass: look for a column that contains a marker like 'YXZ' (case-insensitive).
-      // In many IPKT variants the structure is: [Punktnummer] | [Code e.g. YXZ] | X | Y | Z
-      for (const ln of sample) {
-        const parts = ln.split('|').map(p => p.trim());
-        for (let i = 0; i < parts.length; i++) {
-          const v = (parts[i] || '').toUpperCase();
-          if (v === 'YXZ' || v === 'YX' || v === 'XYZ' || v === 'XYZW') {
-            const codeIdx = i;
-            const punktIdx = codeIdx - 1;
-            const xIdx = codeIdx + 1;
-            const yIdx = codeIdx + 2;
-            const zIdx = codeIdx + 3;
-            // validate indices exist in this line
-            if (punktIdx >= 0 && parts[punktIdx] && parts.length > zIdx) {
-              return { punkt: punktIdx, x: xIdx, y: yIdx, z: zIdx };
-            }
-            // if not enough columns on this line, continue searching
-          }
-        }
-      }
-        // After stats calculation we will look for YXZ-like anchors and score them.
-        // look for YXZ-like anchors in the sample and score candidates
-        const anchorCandidates = [];
-        for (const ln of sample) {
-          const parts = ln.split('|').map(p => p.trim());
-          for (let i = 0; i < parts.length; i++) {
-            const v = (parts[i] || '').toUpperCase();
-            if (v === 'YXZ' || v === 'YX' || v === 'XYZ' || v === 'XYZW') {
-              const codeIdx = i;
-              const punktIdx = codeIdx - 1;
-              const xIdx = codeIdx + 1;
-              const yIdx = codeIdx + 2;
-              const zIdx = codeIdx + 3;
-              if (punktIdx < 0) continue;
-              // basic existence check
-              if (parts.length <= zIdx) continue;
-              // score punkt column (prefer alpha+num, multi-token, non-small-constant)
-              const pStats = stats[punktIdx] || {};
-              const pScore = (pStats.alphaNumCount || 0) * 6 + (pStats.multiTokenCount || 0) * 3 + (pStats.textCount || 0);
-              // score coordinate columns
-              const xScore = stats[xIdx] ? coordScore({s: stats[xIdx], idx: xIdx}) : 0;
-              const yScore = stats[yIdx] ? coordScore({s: stats[yIdx], idx: yIdx}) : 0;
-              const zScore = stats[zIdx] ? coordScore({s: stats[zIdx], idx: zIdx}) : 0;
-              const coordSum = xScore + yScore + zScore;
-              const distinctSum = ((stats[xIdx]&&stats[xIdx].uniques)?stats[xIdx].uniques.size:0) + ((stats[yIdx]&&stats[yIdx].uniques)?stats[yIdx].uniques.size:0) + ((stats[zIdx]&&stats[zIdx].uniques)?stats[zIdx].uniques.size:0);
-              const totalScore = pScore * 2 + coordSum + (distinctSum * 0.1);
-              anchorCandidates.push({punkt: punktIdx, x: xIdx, y: yIdx, z: zIdx, score: totalScore});
-            }
-          }
-        }
-        if (anchorCandidates.length) {
-          anchorCandidates.sort((a,b)=>b.score - a.score);
-          // pick top candidate if it looks reasonable
-          const best = anchorCandidates[0];
-          if (best.score > 5) {
-            return { punkt: best.punkt, x: best.x, y: best.y, z: best.z };
-          }
-          // otherwise fall through to heuristic
-        }
+function autoDetectMapping(text, limits = DEFAULT_LIMITS) {
+  const rows = dataRowsFromText(text, limits).slice(0, limits.maxSampleRows);
+  if (rows.length === 0) {
+    return null;
+  }
 
-      // accumulate stats per column
-      const stats = {};
-      function ensure(i){ if (!stats[i]) stats[i] = {numCount:0, numFloatCount:0, textCount:0, lenSum:0, rows:0, alphaNumCount:0, multiTokenCount:0, hashCount:0, vPrefixCount:0, isoDateCount:0, sumAbs:0, uniques:new Set(), smallConstCount:0}; }
-      const numRe = /^[-+]?\d+(?:\.\d+)?$/;
-      const floatRe = /^[-+]?\d+\.\d+$/;
-      const alphaNumRe = /(?=.*[A-Za-z])(?=.*\d)/;
-      const isoDateRe = /^\d{4}-\d{2}-\d{2}(?:[T\s]\d{2}:\d{2}:\d{2})?/;
-      const smallVals = new Set(['0','0.0','0.00','0.000','0.0000','1','1.0','1.00','1.000']);
-      for (const ln of sample) {
-        const parts = ln.split('|').map(p => p.trim());
-        for (let i=0;i<parts.length;i++){
-          ensure(i);
-          const v = parts[i];
-          if (v === '') continue;
-          stats[i].rows++;
-          stats[i].lenSum += v.length;
-          stats[i].uniques.add(v);
-          if (numRe.test(v)) { stats[i].numCount++; if (floatRe.test(v)) stats[i].numFloatCount++; try { stats[i].sumAbs += Math.abs(Number(v)); } catch(e){} }
-          if (/[A-Za-zА-Яа-яЁё]/.test(v)) stats[i].textCount++;
-          if (alphaNumRe.test(v)) stats[i].alphaNumCount++;
-          if (v.indexOf(' ') !== -1) stats[i].multiTokenCount++;
-          if (v.indexOf('#') !== -1) stats[i].hashCount++;
-          if (/^v\d+/i.test(v) || /^-v\d+/i.test(v)) stats[i].vPrefixCount++;
-          if (isoDateRe.test(v)) stats[i].isoDateCount++;
-          if (smallVals.has(v)) stats[i].smallConstCount++;
-        }
-      }
-
-      // build column array
-      const cols = Object.keys(stats).map(i=>({idx:Number(i),s:stats[i],avgLen: stats[i].rows?stats[i].lenSum/stats[i].rows:0, distinct: stats[i].uniques.size, avgAbs: stats[i].rows?stats[i].sumAbs/stats[i].rows:0}));
-
-      // Score for Punktnummer: prefer alphanumeric tokens and multi-token (e.g., '2970CV 2069'), penalize hashes and v-prefixes and ISO dates
-      function punktScore(entry){
-        const s = entry.s; let score = 0;
-        score += (s.alphaNumCount || 0) * 6; // strong prefer alpha+num
-        score += (s.multiTokenCount || 0) * 3; // prefer two-part names
-        score += Math.min(Math.floor(entry.avgLen/4), 4);
-        score += (entry.distinct || 0) * 0.5;
-        score -= (s.hashCount || 0) * 5;
-        score -= (s.vPrefixCount || 0) * 4;
-        score -= (s.isoDateCount || 0) * 30; // strongly avoid date/time
-        // penalize columns that are mostly small constants like 0/1
-        score -= (s.smallConstCount || 0) * 4;
-        // require some text presence
-        if ((s.textCount || 0) === 0) score -= 10;
-        return score;
-      }
-
-      // Score for numeric coordinate columns (X/Y): prefer many floats, high average magnitude and many distinct values; avoid dates and small-constant columns
-      function coordScore(entry){
-        const s = entry.s; let score = 0;
-        score += (s.numFloatCount || 0) * 6;
-        score += (entry.distinct || 0) * 1.2;
-        score += Math.min(Math.floor(Math.log10((entry.avgAbs||1)||1)), 6); // prefer larger magnitude
-        score -= (s.isoDateCount || 0) * 20;
-        score -= (s.smallConstCount || 0) * 6;
-        // penalize text-heavy columns
-        if ((s.textCount || 0) > (s.numCount || 0)) score -= 5;
-        return score;
-      }
-
-      cols.forEach(c => c.pScore = punktScore(c));
-      cols.forEach(c => c.cScore = coordScore(c));
-
-      // pick punkt as highest scoring column by this heuristic
-      cols.sort((a,b)=>b.pScore - a.pScore);
-      let pIdx = cols.length?cols[0].idx:null;
-
-      // pick X/Y from coord scores
-      const floatCols = cols.slice().sort((a,b)=>b.cScore - a.cScore || b.avgLen - a.avgLen);
-      // helper to determine if a column looks numeric enough
-      function isNumericColIndex(idx){
-        if (idx === null || idx === undefined) return false;
-        const s = stats[idx];
-        if (!s) return false;
-        // numeric if many numeric entries or many float entries and not mostly small constants
-        const rows = s.rows || 1;
-        const numRatio = (s.numCount || 0) / rows;
-        const floatRatio = (s.numFloatCount || 0) / rows;
-        const smallConstRatio = (s.smallConstCount || 0) / rows;
-        return (numRatio > 0.5 && smallConstRatio < 0.8) || (floatRatio > 0.3 && smallConstRatio < 0.8);
-      }
-
-      // pick best X candidate
-      let xIdx = floatCols[0]?floatCols[0].idx:null;
-      // avoid selecting punkt for x
-      if (xIdx === pIdx) {
-        const alt = floatCols.find(c=>c.idx!==pIdx);
-        xIdx = alt?alt.idx:xIdx;
-      }
-
-      let yIdx = null;
-      let zIdx = null;
-      // Prefer sequential columns: if xIdx found, try xIdx+1 and xIdx+2
-      if (typeof xIdx === 'number') {
-        const candY = xIdx + 1;
-        const candZ = xIdx + 2;
-        if (isNumericColIndex(candY) && candY !== pIdx) {
-          yIdx = candY;
-        }
-        if (isNumericColIndex(candZ) && candZ !== pIdx && candZ !== yIdx) {
-          zIdx = candZ;
+  for (const row of rows) {
+    const columns = row.line.split(DATA_ROW_SEPARATOR).map((value) => value.trim());
+    for (let index = 0; index < columns.length; index += 1) {
+      if (/^(YXZ|XYZ|YX|XY)$/i.test(columns[index]) && index > 0 && columns.length > index + 3) {
+        const mapping = { point: index - 1, x: index + 1, y: index + 2, z: index + 3 };
+        if (validateMapping(mapping).valid) {
+          return mapping;
         }
       }
-
-      // Fallback: if Y or Z not found sequentially, pick next best float-rich columns
-      if (!yIdx || yIdx === xIdx) {
-        const alt = floatCols.find(c=>c.idx!==xIdx && c.idx!==pIdx);
-        yIdx = alt?alt.idx:yIdx;
-      }
-      if (!zIdx || zIdx === xIdx || zIdx === yIdx) {
-        const alt2 = floatCols.find(c=>c.idx!==xIdx && c.idx!==yIdx && c.idx!==pIdx);
-        zIdx = alt2?alt2.idx:zIdx;
-      }
-
-      return { punkt: pIdx, x: xIdx, y: yIdx, z: zIdx };
     }
+  }
 
-    function normalizePunkt(punkt) {
-      if (!punkt) return '';
-      // Replace whitespace with hyphen, remove leading/trailing hyphens, remove control characters
-      return punkt.replace(/\s+/g,'-').replace(/[^\S\x20-\x7E\u00A0-\uFFFF-]/g,'').replace(/^-+|-+$/g,'')
-    }
-
-    function parseIpktTextWithMapping(text, mapping) {
-      const lines = text.split(/\r?\n/);
-      const out = [];
-      for (const rawLine of lines) {
-        const line = rawLine.trimEnd();
-        if (!line) continue;
-        if (line.startsWith('#')) continue;
-        if (line.indexOf('|') === -1) continue;
-        const parts = line.split('|').map(p => p.trim());
-        const {punktIdx, xIdx, yIdx, zIdx} = mapping;
-        if (parts.length <= Math.max(punktIdx,xIdx,yIdx,zIdx)) continue;
-        const punkt = parts[punktIdx] || '';
-        const x = parts[xIdx] || '';
-        const y = parts[yIdx] || '';
-        const z = parts[zIdx] || '';
-        if (!punkt || !x || !y) continue;
-        const punktNorm = normalizePunkt(punkt);
-        const xNorm = x.replace(/\s+/g,'')
-        const yNorm = y.replace(/\s+/g,'')
-        const zNorm = z.replace(/\s+/g,'')
-        out.push(`${punktNorm} ${xNorm} ${yNorm} ${zNorm}`.trim());
-      }
-      return out;
-    }
-
-    // Render preview of parsed lines and update meta info
-    function showPreview(lines) {
-      if (!lines || !lines.length) {
-        preview.textContent = 'No recognized rows.';
-        metaInfo.textContent = '0 rows parsed.';
-        return;
-      }
-      preview.textContent = lines.slice(0, 50).join('\n');
-      metaInfo.textContent = `${lines.length} rows parsed. Showing up to first 50 lines.`;
-    }
-
-    // Try decode ArrayBuffer using specified encoding and parse
-    function tryDecodeAndParse(ab, encoding, mapping) {
-      try {
-        const dec = new TextDecoder(encoding);
-        const text = dec.decode(ab);
-        const parsed = parseIpktTextWithMapping(text, mapping);
-        return { parsed, text };
-      } catch (e) {
-        return { parsed: [], text: '' };
-      }
-    }
-
-    async function processFile(file) {
-      cancelProcessing = false;
-      resetProgress();
-      metaInfo.textContent = '';
-
-      // warn for large files
-      const maxWarnSize = 10 * 1024 * 1024;
-      if (file.size && file.size > maxWarnSize) {
-        const proceed = confirm(`The file is large (${Math.round(file.size/1024/1024)} MB). Processing may be slow or use a lot of memory on your device. Continue?`);
-        if (!proceed) return;
-      }
-
-      // build mapping from UI
-      const mapping = {
-        punktIdx: Number(colPunkt.value),
-        xIdx: Number(colX.value),
-        yIdx: Number(colY.value),
-        zIdx: Number(colZ.value)
-      };
-      // validate uniqueness of selected column indexes
-      const uiMap = { punkt: Number(colPunkt.value), x: Number(colX.value), y: Number(colY.value), z: Number(colZ.value) };
-      if (!validateMappingIndexes(uiMap)) { metaInfo.textContent = 'Invalid mapping: duplicate column indexes are not allowed. Please fix mapping before processing.'; processBtn.disabled = false; return; }
-
-      // create reader
-      const reader = new FileReader();
-      currentReader = reader;
-      cancelBtn.disabled = false;
-
-      reader.onprogress = (ev) => {
-        if (ev.lengthComputable) {
-          const pct = Math.round((ev.loaded / ev.total) * 100);
-          prog.value = pct;
-          metaInfo.textContent = `Reading file: ${pct}%`;
-        }
-      };
-
-      return new Promise((resolve) => {
-        reader.onload = () => {
-          if (cancelled) { metaInfo.textContent = 'Cancelled.'; cleanupAfter(); resolve(null); return; }
-          const ab = reader.result;
-          // Try encoding strategy
-          const encChoice = encodingSelect.value;
-          let result = { parsed: [], text: '' };
-          if (encChoice === 'auto') {
-            result = tryDecodeAndParse(ab, 'utf-8', mapping);
-            if (!result.parsed.length) {
-              // try cp1251
-              result = tryDecodeAndParse(ab, 'windows-1251', mapping);
-            }
-          } else {
-            result = tryDecodeAndParse(ab, encChoice, mapping);
-          }
-
-          const lines = result.parsed;
-          showPreview(lines);
-
-          // create and manage blob url
-          if (lastBlobUrl) { URL.revokeObjectURL(lastBlobUrl); lastBlobUrl = null; }
-          const textStr = lines.join('\n');
-          if (lines.length > 0) {
-            const blob = new Blob([textStr + '\n'], { type: 'text/plain;charset=utf-8' });
-            lastBlobUrl = URL.createObjectURL(blob);
-          }
-          lastOutputText = textStr;
-          downloadBtn.disabled = lines.length === 0;
-
-          // set default output name
-          if (!outName.value) {
-            const base = file.name.replace(/\.ipkt$/i, '') || 'results';
-            outName.value = base + '.txt';
-          }
-
-          metaInfo.textContent = `${lines.length} rows parsed. Showing up to first 50 lines.`;
-          cleanupAfter();
-          resolve(lines);
-        };
-
-        reader.onerror = () => { metaInfo.textContent = 'Read error.'; cleanupAfter(); resolve(null); };
-        reader.onabort = () => { metaInfo.textContent = 'Read aborted.'; cleanupAfter(); resolve(null); };
-
-        // start reading as array buffer so we can decode with selected encoding
-        try {
-          reader.readAsArrayBuffer(file);
-        } catch (e) {
-          metaInfo.textContent = 'Failed to read file.';
-          cleanupAfter();
-          resolve(null);
-        }
-      });
-    }
-
-    function cleanupAfter(){ currentReader = null; cancelBtn.disabled = true; prog.value = 0; processBtn.disabled = false; }
-
-    autoDetectBtn.addEventListener('click', async () => {
-      const file = fileInput.files && fileInput.files[0];
-      if (!file) { alert('Select a file first for auto-detection.'); return; }
-      processBtn.disabled = true;
-      metaInfo.textContent = 'Auto-detecting columns (reading sample)...';
-
-      // read small chunk to sample (first 200 KB)
-      const chunkSize = Math.min(200*1024, file.size);
-      const blob = file.slice(0, chunkSize);
-      const r = new FileReader();
-      r.onload = () => {
-        const text = r.result;
-        const lines = text.split(/\r?\n/).map(l => l.trim()).filter(l => l && !l.startsWith('#') && l.indexOf('|') !== -1);
-        if (lines.length) renderSampleRawLine(lines[0]); else sampleRaw.textContent = 'No data rows found in the sample.';
-        const detected = autoDetectColumnsFromText(text);
-        if (detected) {
-          if (detected.punkt !== null) colPunkt.value = detected.punkt;
-          if (detected.x !== null) colX.value = detected.x;
-          if (detected.y !== null) colY.value = detected.y;
-          if (detected.z !== null) colZ.value = detected.z;
-          metaInfo.textContent = 'Auto-detect finished. Adjust if necessary and Save settings.';
+  const statistics = new Map();
+  rows.forEach((row) => {
+    row.line.split(DATA_ROW_SEPARATOR).forEach((rawValue, index) => {
+      const value = rawValue.trim();
+      const stat = statistics.get(index) ?? { values: 0, numeric: 0, text: 0, magnitude: 0, unique: new Set() };
+      if (value) {
+        stat.values += 1;
+        stat.unique.add(value);
+        const coordinate = normalizeCoordinate(value);
+        if (coordinate) {
+          stat.numeric += 1;
+          stat.magnitude += Math.abs(Number(coordinate));
         } else {
-          metaInfo.textContent = 'Auto-detect failed to find data.';
-        }
-        processBtn.disabled = false;
-      };
-      r.onerror = () => { metaInfo.textContent = 'Auto-detect read error.'; processBtn.disabled = false; };
-      try { r.readAsText(blob, 'utf-8'); } catch (e) { metaInfo.textContent = 'Auto-detect read failed.'; processBtn.disabled = false; }
-    });
-
-    processBtn.addEventListener('click', async () => {
-      const file = fileInput.files && fileInput.files[0];
-      if (!file) { alert('Please select an .ipkt file first.'); return; }
-      processBtn.disabled = true;
-      processBtn.textContent = 'Processing...';
-      await processFile(file);
-      processBtn.textContent = 'Process';
-    });
-
-    cancelBtn.addEventListener('click', () => {
-      if (currentReader) {
-        cancelled = true;
-        try { currentReader.abort(); } catch (e) {}
-      }
-    });
-
-    downloadBtn.addEventListener('click', () => {
-      if (!lastOutputText && !lastBlobUrl) return;
-      const filename = (outName.value || 'results.txt').trim();
-      let url = lastBlobUrl;
-      let tempUrl = null;
-      if (!url) {
-        const blob = new Blob([lastOutputText + '\n'], { type: 'text/plain;charset=utf-8' });
-        tempUrl = URL.createObjectURL(blob);
-        url = tempUrl;
-      }
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = filename;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      if (tempUrl) { URL.revokeObjectURL(tempUrl); }
-      if (lastBlobUrl) { URL.revokeObjectURL(lastBlobUrl); lastBlobUrl = null; }
-      if (isAndroid) { metaInfo.textContent = `Saved ${filename}. Check your device's Downloads folder.`; }
-    });
-
-    // improved drag & drop
-    window.addEventListener('dragover', (e) => e.preventDefault());
-    window.addEventListener('drop', (e) => {
-      e.preventDefault();
-      if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) {
-        try {
-          const dt = new DataTransfer();
-          for (let i = 0; i < e.dataTransfer.files.length; i++) dt.items.add(e.dataTransfer.files[i]);
-          fileInput.files = dt.files;
-        } catch (err) {
-          try { fileInput.files = e.dataTransfer.files; } catch (err2) { }
+          stat.text += 1;
         }
       }
+      statistics.set(index, stat);
     });
+  });
 
-    // accessibility: Enter saves settings
-    outName.addEventListener('keydown', (e) => { if (e.key === 'Enter') downloadBtn.click(); });
+  const columns = [...statistics.entries()].map(([index, stat]) => ({
+    index,
+    numericRatio: stat.values ? stat.numeric / stat.values : 0,
+    textRatio: stat.values ? stat.text / stat.values : 0,
+    averageMagnitude: stat.numeric ? stat.magnitude / stat.numeric : 0,
+    distinct: stat.unique.size
+  }));
+  const pointCandidate = columns
+    .filter((column) => column.textRatio > 0.5)
+    .sort((left, right) => (right.distinct + right.textRatio) - (left.distinct + left.textRatio))[0];
+  const coordinateCandidates = columns
+    .filter((column) => column.numericRatio > 0.7)
+    .sort((left, right) => right.averageMagnitude - left.averageMagnitude || left.index - right.index)
+    .slice(0, 3)
+    .sort((left, right) => left.index - right.index);
 
-    // load settings on start
-    loadSettings();
+  if (!pointCandidate || coordinateCandidates.length !== 3) {
+    return null;
+  }
 
-    function renderSampleRawLine(line) {
-      if (!line) { sampleRaw.textContent = 'No sample loaded.'; return; }
-      const parts = line.split('|').map(p => p.trim());
-      // show each part with its index on a single line
-      const labeled = parts.map((p,i)=>`[${i}] ${p}`).join(' | ');
-      sampleRaw.textContent = labeled;
+  const mapping = {
+    point: pointCandidate.index,
+    x: coordinateCandidates[0].index,
+    y: coordinateCandidates[1].index,
+    z: coordinateCandidates[2].index
+  };
+  return validateMapping(mapping).valid ? mapping : null;
+}
+
+function decodeIpktBytes(bytes, encoding = 'auto') {
+  const decode = (label, fatal) => new TextDecoder(label, { fatal }).decode(bytes);
+  if (encoding === 'utf-8') {
+    return decode('utf-8', true);
+  }
+  if (encoding === 'windows-1251') {
+    return decode('windows-1251', false);
+  }
+
+  try {
+    return decode('utf-8', true);
+  } catch {
+    return decode('windows-1251', false);
+  }
+}
+
+function sanitizeDownloadName(value) {
+  const cleaned = String(value ?? 'results.txt')
+    .replace(/[\\/:*?"<>|\u0000-\u001F]/g, '_')
+    .trim()
+    .slice(0, 120);
+  const fallback = cleaned || 'results.txt';
+  return /\.txt$/i.test(fallback) ? fallback : fallback + '.txt';
+}
+
+function isIpktFileName(fileName) {
+  return /\.ipkt$/i.test(String(fileName ?? ''));
+}
+
+const elements = {
+  autoDetectBtn: requiredElement('autoDetectBtn'),
+  cancelBtn: requiredElement('cancelBtn'),
+  clearBtn: requiredElement('clearBtn'),
+  colPoint: requiredElement('colPoint'),
+  colX: requiredElement('colX'),
+  colY: requiredElement('colY'),
+  colZ: requiredElement('colZ'),
+  downloadBtn: requiredElement('downloadBtn'),
+  dropZone: requiredElement('dropZone'),
+  encoding: requiredElement('encoding'),
+  fileInput: requiredElement('fileInput'),
+  outName: requiredElement('outName'),
+  preview: requiredElement('preview'),
+  processBtn: requiredElement('processBtn'),
+  progress: requiredElement('progress'),
+  resultSummary: requiredElement('resultSummary'),
+  sampleCells: requiredElement('sampleCells'),
+  sampleSection: requiredElement('sampleSection'),
+  sampleTarget: requiredElement('sampleTarget'),
+  saveSettingsBtn: requiredElement('saveSettingsBtn'),
+  status: requiredElement('status'),
+  themeToggle: requiredElement('themeToggle')
+};
+
+const state = {
+  cancelRequested: false,
+  file: null,
+  isBusy: false,
+  outputText: '',
+  selectionVersion: 0
+};
+
+const SETTINGS_KEY = 'ipktConverterSettingsV2';
+const mappingInputs = {
+  point: elements.colPoint,
+  x: elements.colX,
+  y: elements.colY,
+  z: elements.colZ
+};
+
+function requiredElement(id) {
+  const element = document.getElementById(id);
+  if (!element) {
+    throw new Error('Required element not found: ' + id);
+  }
+  return element;
+}
+
+function setStatus(message, type = 'info') {
+  elements.status.textContent = message;
+  elements.status.dataset.status = type;
+}
+
+function setBusy(isBusy) {
+  state.isBusy = isBusy;
+  elements.autoDetectBtn.disabled = isBusy || !state.file;
+  elements.cancelBtn.disabled = !isBusy;
+  elements.clearBtn.disabled = isBusy || (!state.file && !state.outputText);
+  elements.downloadBtn.disabled = isBusy || !state.outputText;
+  elements.dropZone.disabled = isBusy;
+  elements.fileInput.disabled = isBusy;
+  elements.processBtn.disabled = isBusy || !state.file;
+  elements.saveSettingsBtn.disabled = isBusy;
+  elements.dropZone.setAttribute('aria-busy', String(isBusy));
+}
+
+function readMapping() {
+  const mapping = {};
+  Object.entries(mappingInputs).forEach(([key, input]) => {
+    const rawValue = input.value.trim();
+    mapping[key] = rawValue === '' ? Number.NaN : Number(rawValue);
+  });
+  return mapping;
+}
+
+function applyMapping(mapping) {
+  Object.entries(mappingInputs).forEach(([key, input]) => {
+    input.value = String(mapping[key]);
+  });
+}
+
+function validateCurrentMapping() {
+  const result = validateMapping(readMapping());
+  if (!result.valid) {
+    setStatus(result.error, 'error');
+  }
+  return result;
+}
+
+function resetOutput() {
+  state.outputText = '';
+  elements.downloadBtn.disabled = true;
+  elements.preview.value = 'No file has been processed.';
+  elements.resultSummary.textContent = 'No file has been processed.';
+}
+
+function resetProgress() {
+  elements.progress.value = 0;
+}
+
+function setDefaultOutputName(file) {
+  if (!elements.outName.value.trim()) {
+    const base = file.name.replace(/\.ipkt$/i, '') || 'results';
+    elements.outName.value = sanitizeDownloadName(base + '.txt');
+  }
+}
+
+function renderSample(columns) {
+  elements.sampleCells.replaceChildren();
+  elements.sampleSection.hidden = columns.length === 0;
+
+  columns.forEach((value, index) => {
+    const cell = document.createElement('button');
+    cell.type = 'button';
+    cell.className = 'sample-cell';
+    cell.dataset.index = String(index);
+    cell.title = 'Assign column ' + index;
+    cell.textContent = '[' + index + '] ' + value;
+    elements.sampleCells.append(cell);
+  });
+}
+
+async function loadSample(file, selectionVersion) {
+  try {
+    const buffer = await file.slice(0, DEFAULT_LIMITS.maxSampleBytes).arrayBuffer();
+    if (selectionVersion !== state.selectionVersion || state.file !== file) {
+      return;
+    }
+    const text = decodeIpktBytes(buffer, elements.encoding.value);
+    const columns = firstDataRow(text);
+    renderSample(columns);
+    if (columns.length === 0) {
+      setStatus('No pipe-separated data rows were found in the file sample.', 'warning');
+    } else {
+      setStatus('Loaded ' + file.name + '. Review the sample row and mapping.', 'success');
+    }
+  } catch {
+    if (selectionVersion === state.selectionVersion) {
+      renderSample([]);
+      setStatus('The file sample could not be decoded with the selected encoding.', 'error');
+    }
+  }
+}
+
+function selectFile(file) {
+  if (!file) {
+    return;
+  }
+  if (!isIpktFileName(file.name)) {
+    setStatus('Choose a file whose name ends in .ipkt.', 'error');
+    return;
+  }
+  if (file.size === 0) {
+    setStatus('The selected file is empty.', 'error');
+    return;
+  }
+  if (file.size > DEFAULT_LIMITS.maxFileSize) {
+    setStatus('The selected file exceeds the 10 MB safety limit.', 'error');
+    return;
+  }
+
+  state.file = file;
+  state.selectionVersion += 1;
+  resetOutput();
+  resetProgress();
+  setDefaultOutputName(file);
+  setBusy(false);
+  setStatus('Reading a sample from ' + file.name + '...', 'info');
+  loadSample(file, state.selectionVersion);
+}
+
+function saveSettings() {
+  const result = validateCurrentMapping();
+  if (!result.valid) {
+    return;
+  }
+
+  try {
+    localStorage.setItem(SETTINGS_KEY, JSON.stringify({
+      encoding: elements.encoding.value,
+      mapping: result.mapping
+    }));
+    setStatus('Settings saved on this device.', 'success');
+  } catch {
+    setStatus('Settings could not be saved in this browser.', 'warning');
+  }
+}
+
+function loadSettings() {
+  try {
+    const settings = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? 'null');
+    if (settings?.encoding && ['auto', 'utf-8', 'windows-1251'].includes(settings.encoding)) {
+      elements.encoding.value = settings.encoding;
+    }
+    const validation = validateMapping(settings?.mapping);
+    if (validation.valid) {
+      applyMapping(validation.mapping);
+    }
+  } catch {
+    // Persistence is optional; invalid stored values are ignored.
+  }
+}
+
+async function autoDetectColumns() {
+  if (!state.file) {
+    setStatus('Choose an IPKT file before auto-detection.', 'error');
+    return;
+  }
+
+  setBusy(true);
+  resetProgress();
+  elements.progress.value = 20;
+  setStatus('Auto-detecting columns from the file sample...', 'info');
+  try {
+    const buffer = await state.file.slice(0, DEFAULT_LIMITS.maxSampleBytes).arrayBuffer();
+    if (state.cancelRequested) {
+      setStatus('Auto-detection cancelled.', 'warning');
+      return;
+    }
+    elements.progress.value = 70;
+    const text = decodeIpktBytes(buffer, elements.encoding.value);
+    const detected = autoDetectMapping(text);
+    if (!detected) {
+      setStatus('Auto-detection could not find a reliable mapping. Use the sample row to set columns manually.', 'warning');
+      return;
+    }
+    applyMapping(detected);
+    renderSample(firstDataRow(text));
+    setStatus('Columns detected. Verify the sample row before processing.', 'success');
+  } catch {
+    setStatus('Auto-detection could not decode the selected file.', 'error');
+  } finally {
+    resetProgress();
+    state.cancelRequested = false;
+    setBusy(false);
+  }
+}
+
+async function processFile() {
+  if (!state.file) {
+    setStatus('Choose an IPKT file before processing.', 'error');
+    return;
+  }
+
+  const mapping = validateCurrentMapping();
+  if (!mapping.valid) {
+    return;
+  }
+
+  setBusy(true);
+  resetOutput();
+  resetProgress();
+  elements.progress.value = 10;
+  setStatus('Reading and decoding ' + state.file.name + '...', 'info');
+  try {
+    const buffer = await state.file.arrayBuffer();
+    if (state.cancelRequested) {
+      setStatus('Processing cancelled.', 'warning');
+      return;
     }
 
-    // Populate sample when a file is chosen
-    fileInput.addEventListener('change', () => {
-      const f = fileInput.files && fileInput.files[0];
-      if (!f) { sampleRaw.textContent = 'No sample loaded.'; return; }
-      const r = new FileReader();
-      r.onload = () => {
-        const text = r.result;
-        const lines = text.split(/\r?\n/).map(l => l.trim()).filter(l => l && !l.startsWith('#') && l.indexOf('|') !== -1);
-        if (lines.length) renderSampleRawLine(lines[0]); else sampleRaw.textContent = 'No data rows found in the sample.';
-      };
-      r.onerror = () => { sampleRaw.textContent = 'Failed to read sample.'; };
-      try { r.readAsText(f.slice(0, 512*1024), 'utf-8'); } catch (e) { r.readAsText(f.slice(0, 512*1024)); }
-    });
+    elements.progress.value = 45;
+    const text = decodeIpktBytes(buffer, elements.encoding.value);
+    if (state.cancelRequested) {
+      setStatus('Processing cancelled.', 'warning');
+      return;
+    }
 
-    // Also render sample during auto-detect when we read the sample chunk
-  </script>
+    elements.progress.value = 75;
+    const result = parseIpkt(text, mapping.mapping);
+    if (state.cancelRequested) {
+      setStatus('Processing cancelled.', 'warning');
+      return;
+    }
+
+    state.outputText = formatTxt(result.records);
+    elements.preview.value = result.records.slice(0, DEFAULT_LIMITS.maxPreviewRows)
+      .map((record) => formatTxt([record]))
+      .join('\n') || 'No valid rows were recognized.';
+    elements.resultSummary.textContent = result.records.length + ' valid row(s), ' + result.issues.length + ' skipped row(s).';
+    elements.downloadBtn.disabled = result.records.length === 0;
+    elements.clearBtn.disabled = false;
+    elements.progress.value = 100;
+    setStatus(
+      result.records.length
+        ? 'Processing complete. ' + result.records.length + ' row(s) are ready for download.'
+        : 'No valid rows were recognized with the selected mapping.',
+      result.records.length ? 'success' : 'warning'
+    );
+  } catch {
+    setStatus('The selected file could not be decoded or processed.', 'error');
+  } finally {
+    window.setTimeout(resetProgress, 300);
+    state.cancelRequested = false;
+    setBusy(false);
+  }
+}
+
+function downloadOutput() {
+  if (!state.outputText) {
+    setStatus('Process at least one valid row before downloading.', 'error');
+    return;
+  }
+
+  const filename = sanitizeDownloadName(elements.outName.value);
+  elements.outName.value = filename;
+  const blob = new Blob([state.outputText + '\n'], { type: 'text/plain;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = filename;
+  anchor.hidden = true;
+  document.body.append(anchor);
+  anchor.click();
+  anchor.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  setStatus('Download started: ' + filename, 'success');
+}
+
+function clearApplication() {
+  state.cancelRequested = true;
+  state.file = null;
+  state.outputText = '';
+  state.selectionVersion += 1;
+  elements.fileInput.value = '';
+  elements.outName.value = '';
+  elements.sampleCells.replaceChildren();
+  elements.sampleSection.hidden = true;
+  resetOutput();
+  resetProgress();
+  setBusy(false);
+  setStatus('The selected file and converted data have been cleared.', 'info');
+}
+
+function applyTheme(theme) {
+  const isDark = theme === 'dark';
+  document.documentElement.dataset.theme = isDark ? 'dark' : 'light';
+  elements.themeToggle.textContent = isDark ? 'Switch to light mode' : 'Switch to dark mode';
+  elements.themeToggle.setAttribute('aria-pressed', String(isDark));
+  try {
+    localStorage.setItem('ipktConverterTheme', isDark ? 'dark' : 'light');
+  } catch {
+    // Theme persistence is optional.
+  }
+}
+
+function initializeTheme() {
+  try {
+    applyTheme(localStorage.getItem('ipktConverterTheme') === 'dark' ? 'dark' : 'light');
+  } catch {
+    applyTheme('light');
+  }
+}
+
+elements.dropZone.addEventListener('click', () => elements.fileInput.click());
+elements.fileInput.addEventListener('change', (event) => selectFile(event.target.files?.[0]));
+elements.autoDetectBtn.addEventListener('click', autoDetectColumns);
+elements.processBtn.addEventListener('click', processFile);
+elements.cancelBtn.addEventListener('click', () => {
+  state.cancelRequested = true;
+  setStatus('Cancelling after the current file operation finishes...', 'warning');
+});
+elements.downloadBtn.addEventListener('click', downloadOutput);
+elements.clearBtn.addEventListener('click', clearApplication);
+elements.saveSettingsBtn.addEventListener('click', saveSettings);
+elements.sampleCells.addEventListener('click', (event) => {
+  const cell = event.target.closest('.sample-cell');
+  if (!cell) {
+    return;
+  }
+  mappingInputs[elements.sampleTarget.value].value = cell.dataset.index;
+  setStatus('Assigned column ' + cell.dataset.index + ' to ' + elements.sampleTarget.options[elements.sampleTarget.selectedIndex].text + '.', 'success');
+});
+elements.encoding.addEventListener('change', () => {
+  if (state.file) {
+    state.selectionVersion += 1;
+    loadSample(state.file, state.selectionVersion);
+  }
+});
+elements.themeToggle.addEventListener('click', () => {
+  applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+});
+['dragenter', 'dragover'].forEach((eventName) => {
+  elements.dropZone.addEventListener(eventName, (event) => {
+    event.preventDefault();
+    if (!state.isBusy) {
+      elements.dropZone.classList.add('drag-over');
+    }
+  });
+});
+['dragleave', 'drop'].forEach((eventName) => {
+  elements.dropZone.addEventListener(eventName, (event) => {
+    event.preventDefault();
+    elements.dropZone.classList.remove('drag-over');
+  });
+});
+elements.dropZone.addEventListener('drop', (event) => {
+  if (!state.isBusy) {
+    selectFile(event.dataTransfer.files?.[0]);
+  }
+});
+
+loadSettings();
+initializeTheme();
+setBusy(false);
+</script>
 </body>
 </html>
