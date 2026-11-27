@@ -1,6 +1,6 @@
 # Technical Specification
 
-> IPKT → TXT Converter · v3.1.0
+> IPKT → TXT Converter · v3.1.1
 
 ## 1. Goal
 

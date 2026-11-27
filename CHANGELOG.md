@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.1.1 — 2026-11-27
+
+### Added
+- **`DESIGN_SYSTEM.md`**: the Technical UI standard (tokens, layout, components, behaviour, docs). This repo is its reference implementation.
+- `AGENTS.md` with the rules for coding agents.
+
+### Changed
+- `EXTENSIONS.md` renamed to `ROADMAP.md` (the standard document set).
+
 ## 3.1.0 — 2026-11-27
 
 ### Added

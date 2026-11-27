@@ -7,7 +7,7 @@
 Drop one or many IPKT exports and get a clean `POINT X Y Z` text file. Single HTML file · zero dependencies · nothing leaves your machine.
 
 [![check](https://github.com/Vitalii-Khomenko/IPKT-to-txt/actions/workflows/check.yml/badge.svg)](https://github.com/Vitalii-Khomenko/IPKT-to-txt/actions/workflows/check.yml)
-![version](https://img.shields.io/badge/version-3.1.0-22d3ee?style=flat-square)
+![version](https://img.shields.io/badge/version-3.1.1-22d3ee?style=flat-square)
 ![runtime](https://img.shields.io/badge/runtime-browser-0d1117?style=flat-square)
 ![dependencies](https://img.shields.io/badge/dependencies-0-34d399?style=flat-square)
 ![network](https://img.shields.io/badge/network-none-a78bfa?style=flat-square)
@@ -117,7 +117,7 @@ tests/
 docs/             screenshots
 ```
 
-See [`TECHNICAL_SPECIFICATION.md`](TECHNICAL_SPECIFICATION.md) for requirements, [`CHANGELOG.md`](CHANGELOG.md) for release notes, and [`EXTENSIONS.md`](EXTENSIONS.md) for the roadmap.
+See [`TECHNICAL_SPECIFICATION.md`](TECHNICAL_SPECIFICATION.md) for requirements, [`CHANGELOG.md`](CHANGELOG.md) for release notes, [`ROADMAP.md`](ROADMAP.md) for the roadmap, [`DESIGN_SYSTEM.md`](DESIGN_SYSTEM.md) for the UI standard, and [`AGENTS.md`](AGENTS.md) for the rules for coding agents.
 
 <details>
 <summary>Light theme</summary>

@@ -1,3 +1,4 @@
+/* Technical UI — reference implementation of DESIGN_SYSTEM.md. */
 :root {
   --bg: #f4f6f9;
   --grid-line: rgb(15 23 42 / 5%);

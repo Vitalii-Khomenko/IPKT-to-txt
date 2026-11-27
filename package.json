@@ -1,6 +1,6 @@
 {
   "name": "ipkt-to-txt-converter",
-  "version": "3.1.0",
+  "version": "3.1.1",
   "private": true,
   "description": "Offline, dependency-free IPKT to TXT converter.",
   "type": "module",
