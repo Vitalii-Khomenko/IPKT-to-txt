@@ -52,7 +52,7 @@ function ipktLine(index, name, x, y, z) {
 async function writeFixtures(directory) {
   const header = '# @Kommentar=e2e\r\n#<LfNr>+BC+<-OS->+GC+<GDim>+<GExz>+<---Punktnummer---->\r\n';
   const siteA = Array.from({ length: 25 }, (_, i) =>
-    ipktLine(i + 1, i === 24 ? 'P1' : 'P' + (i + 1), String(3438000 + i) + '.12345', String(5446000 + i) + '.54321', '101.00000'));
+    ipktLine(i + 1, i === 24 ? 'P1' : 'P' + (i + 1), String(3500000 + i) + '.12345', String(5500000 + i) + '.54321', '101.00000'));
   const siteB = Array.from({ length: 5 }, (_, i) =>
     ipktLine(i + 1, 'B' + (i + 1), String(500000 + i) + '.10000', String(5400000 + i) + '.20000', ''));
   const a = join(directory, 'SITE_A.ipkt');
@@ -249,7 +249,7 @@ async function runScenario(t, browser, fixtures, downloads) {
     await waitFor(browser, text('statPoints') + ' === "25"', '25 points');
     assert.equal(await browser.eval('["colPoint","colX","colY","colZ"].map((id) => document.getElementById(id).value).join(",")'), '6,8,9,10');
     assert.equal(await browser.eval(text('statWarnings')), '1', 'duplicate P1 is flagged');
-    assert.match(await browser.eval('state.outputText.split("\\n")[0]'), /^P1 3438000\.12345 5446000\.54321 101\.00000$/);
+    assert.match(await browser.eval('state.outputText.split("\\n")[0]'), /^P1 3500000\.12345 5500000\.54321 101\.00000$/);
   });
 
   await t.test('range selection exports only chosen points', async () => {
@@ -268,7 +268,7 @@ async function runScenario(t, browser, fixtures, downloads) {
     await browser.eval(setValue('optSeparator', 'semicolon', 'change'));
     await browser.eval(setValue('optOrder', 'pyxz', 'change'));
     await browser.eval(setValue('optLineEnding', 'crlf', 'change'));
-    await waitFor(browser, 'state.outputText.startsWith("P1;5446000.54321;3438000.12345;101.00000\\r\\n")', 'P;Y;X;Z with CRLF');
+    await waitFor(browser, 'state.outputText.startsWith("P1;5500000.54321;3500000.12345;101.00000\\r\\n")', 'P;Y;X;Z with CRLF');
     assert.equal(await browser.eval(text('previewColA')), 'Y');
     for (const [id, value] of [['optSeparator', 'space'], ['optOrder', 'pxyz'], ['optLineEnding', 'lf']]) {
       await browser.eval(setValue(id, value, 'change'));

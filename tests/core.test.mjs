@@ -160,9 +160,9 @@ test('formats output with separator, column order, and line-ending options', () 
 
 test('flags duplicate point names and coordinates outside the chosen zone', () => {
   const records = [
-    { position: 1, point: 'P1', x: '3438495.1', y: '5446608.2', z: '' },
+    { position: 1, point: 'P1', x: '3500000.1', y: '5500000.2', z: '' },
     { position: 2, point: 'P2', x: '500123.4', y: '5400456.7', z: '' },
-    { position: 3, point: 'P1', x: '3438496.1', y: '5446609.2', z: '' }
+    { position: 3, point: 'P1', x: '3500001.1', y: '5500001.2', z: '' }
   ];
   const duplicates = checkRecords(records);
   assert.equal(duplicates.length, 1);
