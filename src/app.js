@@ -2,12 +2,17 @@ import {
   DEFAULT_LIMITS,
   ENCODINGS,
   autoDetectMapping,
+  checkRecords,
+  createZip,
   decodeIpkt,
   firstDataRow,
-  formatTxt,
+  formatOutput,
   isIpktFileName,
+  normalizeOutputOptions,
   parseIpkt,
+  parseSelection,
   sanitizeDownloadName,
+  uniqueNames,
   validateMapping
 } from './core.js';
 
@@ -21,53 +26,83 @@ const $ = (id) => {
 
 const el = {
   autoDetectBtn: $('autoDetectBtn'),
+  batchModeField: $('batchModeField'),
+  boundXMax: $('boundXMax'),
+  boundXMin: $('boundXMin'),
+  boundYMax: $('boundYMax'),
+  boundYMin: $('boundYMin'),
   cancelBtn: $('cancelBtn'),
   clearBtn: $('clearBtn'),
   copyBtn: $('copyBtn'),
+  customBounds: $('customBounds'),
   downloadBtn: $('downloadBtn'),
   dropZone: $('dropZone'),
   encoding: $('encoding'),
   fileInfo: $('fileInfo'),
   fileInput: $('fileInput'),
+  fileList: $('fileList'),
+  formatHint: $('formatHint'),
   infoEncoding: $('infoEncoding'),
   infoName: $('infoName'),
   infoSize: $('infoSize'),
   issuesBox: $('issuesBox'),
   issuesList: $('issuesList'),
   issuesSummary: $('issuesSummary'),
+  optBatch: $('optBatch'),
+  optLineEnding: $('optLineEnding'),
+  optOrder: $('optOrder'),
+  optSeparator: $('optSeparator'),
+  optZone: $('optZone'),
   outName: $('outName'),
   previewBody: $('previewBody'),
+  previewColA: $('previewColA'),
+  previewColB: $('previewColB'),
+  previewFileCol: $('previewFileCol'),
   processBtn: $('processBtn'),
   progress: $('progress'),
+  rangeInput: $('rangeInput'),
   resultSummary: $('resultSummary'),
   sampleCells: $('sampleCells'),
   sampleSection: $('sampleSection'),
   sampleTarget: $('sampleTarget'),
   statNoZ: $('statNoZ'),
   statPoints: $('statPoints'),
+  statSelected: $('statSelected'),
   statSkipped: $('statSkipped'),
+  statWarnings: $('statWarnings'),
   status: $('status'),
-  themeToggle: $('themeToggle')
+  themeToggle: $('themeToggle'),
+  warningsBox: $('warningsBox'),
+  warningsList: $('warningsList'),
+  warningsSummary: $('warningsSummary')
 };
 
 const mappingInputs = { point: $('colPoint'), x: $('colX'), y: $('colY'), z: $('colZ') };
+const boundInputs = [el.boundXMin, el.boundXMax, el.boundYMin, el.boundYMax];
 const ROLE_LABELS = { point: 'Point name', x: 'X', y: 'Y', z: 'Z' };
-const SETTINGS_KEY = 'ipktConverterSettingsV3';
+const ENCODING_NAMES = { 'utf-8': 'UTF-8', 'windows-1252': 'Windows-1252', 'windows-1251': 'Windows-1251' };
+const SETTINGS_KEY = 'ipktConverterSettingsV4';
 const THEME_KEY = 'ipktConverterTheme';
-const MAX_ISSUES_SHOWN = 25;
+const MAX_LIST_SHOWN = 25;
+const MAX_FILES = 20;
+const MAX_TOTAL_SIZE = 50 * 1024 * 1024;
 
 const state = {
-  bytes: null,
   cancelRequested: false,
-  file: null,
+  defaultName: '',
+  files: [], // { name, size, bytes, text, encoding }
   isBusy: false,
+  issues: [],
   outputText: '',
-  sampleColumns: [],
-  text: '',
+  records: [],
+  selected: [],
   version: 0
 };
 
 /* ---------- helpers ---------- */
+
+const hasData = () => state.files.some((file) => file.text);
+const isBatch = () => state.files.length > 1;
 
 function setStatus(message, type = 'info') {
   el.status.textContent = message;
@@ -80,21 +115,16 @@ function formatBytes(size) {
   return (size / 1024 / 1024).toFixed(2) + ' MB';
 }
 
-const ENCODING_NAMES = { 'utf-8': 'UTF-8', 'windows-1252': 'Windows-1252', 'windows-1251': 'Windows-1251' };
-function encodingLabel(value) {
-  return ENCODING_NAMES[value] ?? value;
-}
-
 function setBusy(isBusy) {
   state.isBusy = isBusy;
-  const hasFile = Boolean(state.text);
-  const hasOutput = Boolean(state.outputText);
-  el.autoDetectBtn.disabled = isBusy || !hasFile;
-  el.processBtn.disabled = isBusy || !hasFile;
+  const loaded = hasData();
+  const hasOutput = state.selected.length > 0;
+  el.autoDetectBtn.disabled = isBusy || !loaded;
+  el.processBtn.disabled = isBusy || !loaded;
   el.downloadBtn.disabled = isBusy || !hasOutput;
   el.copyBtn.disabled = isBusy || !hasOutput;
   el.cancelBtn.disabled = !isBusy;
-  el.clearBtn.disabled = isBusy || (!state.file && !hasOutput);
+  el.clearBtn.disabled = isBusy || state.files.length === 0;
   el.dropZone.disabled = isBusy;
   el.fileInput.disabled = isBusy;
   el.dropZone.setAttribute('aria-busy', String(isBusy));
@@ -121,6 +151,33 @@ function markMappingValidity(valid) {
   }
 }
 
+function readOutputOptions() {
+  return normalizeOutputOptions({
+    separator: el.optSeparator.value,
+    order: el.optOrder.value,
+    lineEnding: el.optLineEnding.value
+  });
+}
+
+function readCheckOptions() {
+  const zone = el.optZone.value;
+  if (zone !== 'custom') {
+    return { zone };
+  }
+  const [xMin, xMax, yMin, yMax] = boundInputs.map((input) => (input.value.trim() === '' ? Number.NaN : Number(input.value)));
+  return { zone, bounds: { x: [xMin, xMax], y: [yMin, yMax] } };
+}
+
+function updateFormatHint() {
+  const { separator, order } = readOutputOptions();
+  el.previewColA.textContent = order === 'pyxz' ? 'Y' : 'X';
+  el.previewColB.textContent = order === 'pyxz' ? 'X' : 'Y';
+  el.previewColA.dataset.axis = order === 'pyxz' ? 'y' : 'x';
+  el.previewColB.dataset.axis = order === 'pyxz' ? 'x' : 'y';
+  const sep = { space: ' ', tab: ' ⇥ ', comma: ',', semicolon: ';' }[separator];
+  el.formatHint.textContent = (order === 'pyxz' ? ['POINT', 'Y', 'X', 'Z'] : ['POINT', 'X', 'Y', 'Z']).join(sep);
+}
+
 /* ---------- persistence ---------- */
 
 function saveSettings() {
@@ -128,22 +185,47 @@ function saveSettings() {
   try {
     localStorage.setItem(SETTINGS_KEY, JSON.stringify({
       encoding: el.encoding.value,
-      mapping: mapping.valid ? mapping.mapping : undefined
+      mapping: mapping.valid ? mapping.mapping : undefined,
+      output: readOutputOptions(),
+      zone: el.optZone.value,
+      bounds: boundInputs.map((input) => input.value),
+      batch: el.optBatch.value
     }));
   } catch {
     // Persistence is optional.
   }
 }
 
+function setSelectValue(select, value) {
+  if ([...select.options].some((option) => option.value === value)) {
+    select.value = value;
+  }
+}
+
 function loadSettings() {
   try {
     const settings = JSON.parse(localStorage.getItem(SETTINGS_KEY) ?? 'null');
-    if (ENCODINGS.includes(settings?.encoding)) {
+    if (!settings) {
+      return;
+    }
+    if (ENCODINGS.includes(settings.encoding)) {
       el.encoding.value = settings.encoding;
     }
-    const mapping = validateMapping(settings?.mapping);
+    const mapping = validateMapping(settings.mapping);
     if (mapping.valid) {
       applyMapping(mapping.mapping);
+    }
+    const output = normalizeOutputOptions(settings.output);
+    el.optSeparator.value = output.separator;
+    el.optOrder.value = output.order;
+    el.optLineEnding.value = output.lineEnding;
+    setSelectValue(el.optZone, settings.zone);
+    setSelectValue(el.optBatch, settings.batch);
+    if (Array.isArray(settings.bounds)) {
+      boundInputs.forEach((input, index) => {
+        const value = settings.bounds[index];
+        input.value = typeof value === 'string' && Number.isFinite(Number(value)) ? value : '';
+      });
     }
   } catch {
     // Invalid stored values are ignored.
@@ -152,10 +234,49 @@ function loadSettings() {
 
 /* ---------- rendering ---------- */
 
+function renderFileInfo() {
+  const files = state.files;
+  el.fileInfo.hidden = files.length === 0;
+  el.dropZone.classList.toggle('has-file', files.length > 0);
+  el.batchModeField.hidden = files.length < 2;
+  el.previewFileCol.hidden = files.length < 2;
+  if (files.length === 0) {
+    el.fileList.hidden = true;
+    return;
+  }
+
+  const encodings = [...new Set(files.filter((file) => file.encoding).map((file) => ENCODING_NAMES[file.encoding]))];
+  const auto = el.encoding.value === 'auto' ? ' (auto)' : '';
+  el.infoName.textContent = files.length === 1 ? files[0].name : files.length + ' files';
+  el.infoName.title = files.map((file) => file.name).join('\n');
+  el.infoSize.textContent = formatBytes(files.reduce((sum, file) => sum + file.size, 0));
+  el.infoEncoding.textContent = encodings.length ? encodings.join(' + ') + auto : '—';
+
+  el.fileList.replaceChildren();
+  el.fileList.hidden = files.length < 2;
+  if (files.length > 1) {
+    const counts = new Map();
+    state.records.forEach((record) => counts.set(record.fileIndex, (counts.get(record.fileIndex) ?? 0) + 1));
+    files.forEach((file, index) => {
+      const item = document.createElement('li');
+      const name = document.createElement('span');
+      name.className = 'name';
+      name.textContent = file.name;
+      name.title = file.name;
+      const meta = document.createElement('span');
+      meta.className = 'meta';
+      meta.textContent = file.text
+        ? (counts.get(index) ?? 0) + ' pts · ' + ENCODING_NAMES[file.encoding]
+        : 'decode error';
+      item.append(name, meta);
+      el.fileList.append(item);
+    });
+  }
+}
+
 function renderSample() {
-  const columns = state.sampleColumns;
-  const mapping = readMapping();
-  const roles = new Map(Object.entries(mapping).map(([role, index]) => [index, role]));
+  const columns = firstDataRow(state.files.find((file) => file.text)?.text ?? '');
+  const roles = new Map(Object.entries(readMapping()).map(([role, index]) => [index, role]));
 
   el.sampleCells.replaceChildren();
   el.sampleSection.hidden = columns.length === 0;
@@ -182,90 +303,119 @@ function renderSample() {
   });
 }
 
-function renderPreview(records) {
+function messageRow(text, className = 'empty') {
+  const row = document.createElement('tr');
+  row.className = className;
+  const cell = document.createElement('td');
+  cell.colSpan = isBatch() ? 6 : 5;
+  cell.textContent = text;
+  row.append(cell);
+  return row;
+}
+
+function renderPreview(selected, flagged) {
   el.previewBody.replaceChildren();
-  if (records.length === 0) {
-    const row = document.createElement('tr');
-    row.className = 'empty';
-    const cell = document.createElement('td');
-    cell.colSpan = 5;
-    cell.textContent = state.text ? 'No valid rows with the current mapping.' : 'Waiting for input…';
-    row.append(cell);
-    el.previewBody.append(row);
+  if (selected.length === 0) {
+    el.previewBody.append(messageRow(
+      !hasData() ? 'Waiting for input…'
+        : state.records.length ? 'No points in the selected range.' : 'No valid rows with the current mapping.'
+    ));
     return;
   }
 
-  const shown = records.slice(0, DEFAULT_LIMITS.maxPreviewRows);
-  shown.forEach((record, index) => {
+  const { order } = readOutputOptions();
+  const batch = isBatch();
+  const shown = selected.slice(0, DEFAULT_LIMITS.maxPreviewRows);
+  for (const record of shown) {
     const row = document.createElement('tr');
-    for (const value of [index + 1, record.point, record.x, record.y, record.z || '—']) {
+    if (flagged.has(record.position)) {
+      row.className = 'flagged';
+      row.title = flagged.get(record.position);
+    }
+    const values = [record.position];
+    if (batch) {
+      values.push(state.files[record.fileIndex].name);
+    }
+    // Preview columns follow the chosen output order.
+    values.push(record.point, ...(order === 'pyxz' ? [record.y, record.x] : [record.x, record.y]), record.z || '—');
+    values.forEach((value, index) => {
       const cell = document.createElement('td');
       cell.textContent = String(value);
+      if (batch && index === 1) {
+        cell.className = 'col-file';
+      }
       row.append(cell);
-    }
+    });
     el.previewBody.append(row);
-  });
+  }
 
-  if (records.length > shown.length) {
-    const row = document.createElement('tr');
-    row.className = 'more';
-    const cell = document.createElement('td');
-    cell.colSpan = 5;
-    cell.textContent = '… ' + (records.length - shown.length) + ' more row(s) in the download';
-    row.append(cell);
-    el.previewBody.append(row);
+  if (selected.length > shown.length) {
+    el.previewBody.append(messageRow('… ' + (selected.length - shown.length) + ' more row(s) in the download', 'more'));
   }
 }
 
-function renderIssues(issues) {
-  el.issuesList.replaceChildren();
-  el.issuesBox.hidden = issues.length === 0;
-  if (issues.length === 0) {
+function renderList(box, list, summary, items) {
+  list.replaceChildren();
+  box.hidden = items.length === 0;
+  if (items.length === 0) {
     return;
   }
-  el.issuesSummary.textContent = issues.length + ' row(s) skipped — show details';
-  issues.slice(0, MAX_ISSUES_SHOWN).forEach((issue) => {
+  box.querySelector('summary').textContent = summary;
+  items.slice(0, MAX_LIST_SHOWN).forEach((text) => {
     const item = document.createElement('li');
-    item.textContent = (issue.lineNumber ? 'Line ' + issue.lineNumber + ': ' : '') + issue.reason;
-    el.issuesList.append(item);
+    item.textContent = text;
+    list.append(item);
   });
-  if (issues.length > MAX_ISSUES_SHOWN) {
+  if (items.length > MAX_LIST_SHOWN) {
     const item = document.createElement('li');
-    item.textContent = '… and ' + (issues.length - MAX_ISSUES_SHOWN) + ' more';
-    el.issuesList.append(item);
+    item.textContent = '… and ' + (items.length - MAX_LIST_SHOWN) + ' more';
+    list.append(item);
   }
 }
 
-function renderStats(records, issues) {
-  el.statPoints.textContent = String(records.length);
-  el.statSkipped.textContent = String(issues.length);
-  el.statSkipped.classList.toggle('warn', issues.length > 0);
-  el.statNoZ.textContent = String(records.filter((record) => !record.z).length);
+function renderStats(selected, warnings) {
+  el.statPoints.textContent = String(state.records.length);
+  el.statSelected.textContent = String(selected.length);
+  el.statSkipped.textContent = String(state.issues.length);
+  el.statSkipped.classList.toggle('warn', state.issues.length > 0);
+  el.statNoZ.textContent = String(selected.filter((record) => !record.z).length);
+  el.statWarnings.textContent = String(warnings.length);
+  el.statWarnings.classList.toggle('warn', warnings.length > 0);
 }
 
 function resetOutput() {
   state.outputText = '';
+  state.records = [];
+  state.selected = [];
+  state.issues = [];
   renderStats([], []);
-  renderIssues([]);
-  renderPreview([]);
+  renderList(el.issuesBox, el.issuesList, '', []);
+  renderList(el.warningsBox, el.warningsList, '', []);
+  renderPreview([], new Map());
   el.resultSummary.textContent = 'No file processed yet.';
   el.progress.value = 0;
 }
 
 /* ---------- core flow ---------- */
 
-function decodeCurrent() {
-  const decoded = decodeIpkt(state.bytes, el.encoding.value);
-  state.text = decoded.text;
-  state.sampleColumns = firstDataRow(decoded.text);
-  el.infoEncoding.textContent = el.encoding.value === 'auto'
-    ? encodingLabel(decoded.encoding) + ' (auto)'
-    : encodingLabel(decoded.encoding);
-  return decoded;
+function decodeAll() {
+  let failed = 0;
+  for (const file of state.files) {
+    try {
+      const decoded = decodeIpkt(file.bytes, el.encoding.value);
+      file.text = decoded.text;
+      file.encoding = decoded.encoding;
+    } catch {
+      file.text = '';
+      file.encoding = '';
+      failed += 1;
+    }
+  }
+  return failed;
 }
 
 function convert({ quiet = false } = {}) {
-  if (!state.text) {
+  if (!hasData()) {
     setStatus('Load an .ipkt file first.', 'error');
     return;
   }
@@ -274,42 +424,100 @@ function convert({ quiet = false } = {}) {
   markMappingValidity(mapping.valid);
   renderSample();
   if (!mapping.valid) {
-    state.outputText = '';
-    renderStats([], []);
-    renderPreview([]);
+    resetOutput();
     setBusy(false);
     setStatus(mapping.error, 'error');
     return;
   }
 
-  const result = parseIpkt(state.text, mapping.mapping);
-  state.outputText = formatTxt(result.records);
-  renderStats(result.records, result.issues);
-  renderIssues(result.issues);
-  renderPreview(result.records);
+  const records = [];
+  const issues = [];
+  state.files.forEach((file, fileIndex) => {
+    if (!file.text) {
+      issues.push({ fileIndex, lineNumber: 0, reason: 'File could not be decoded with the selected encoding.' });
+      return;
+    }
+    const result = parseIpkt(file.text, mapping.mapping);
+    result.records.forEach((record) => records.push({ ...record, fileIndex, position: records.length + 1 }));
+    result.issues.forEach((issue) => issues.push({ ...issue, fileIndex }));
+  });
+
+  state.records = records;
+  state.issues = issues;
   el.progress.value = 100;
-  el.resultSummary.textContent = result.records.length
-    ? 'Showing ' + Math.min(result.records.length, DEFAULT_LIMITS.maxPreviewRows) + ' of ' + result.records.length + ' point(s).'
+  renderFileInfo();
+  renderList(el.issuesBox, el.issuesList, issues.length + ' row(s) skipped — show details', issues.map((issue) =>
+    (isBatch() ? state.files[issue.fileIndex].name + ' · ' : '') +
+    (issue.lineNumber ? 'Line ' + issue.lineNumber + ': ' : '') + issue.reason));
+  applySelection({ quiet });
+}
+
+function describeSelection(selected) {
+  const first = selected[0];
+  const last = selected[selected.length - 1];
+  return selected.length === 1
+    ? ' (#' + first.position + ' ' + first.point + ')'
+    : ' (#' + first.position + ' ' + first.point + ' … #' + last.position + ' ' + last.point + ')';
+}
+
+// Filters records by "Points to export", runs data checks, formats output and refreshes the view.
+function applySelection({ quiet = false } = {}) {
+  const records = state.records;
+  const selection = parseSelection(el.rangeInput.value, records.length);
+  el.rangeInput.setAttribute('aria-invalid', String(!selection.valid));
+
+  let selected = records;
+  if (!selection.valid) {
+    selected = [];
+  } else if (selection.positions) {
+    const wanted = new Set(selection.positions);
+    selected = records.filter((record) => wanted.has(record.position));
+  }
+
+  const warnings = checkRecords(selected, readCheckOptions());
+  const flagged = new Map();
+  warnings.forEach((warning) => flagged.set(warning.position, warning.reason));
+  for (const warning of warnings.filter((item) => item.type === 'duplicate')) {
+    selected.filter((record) => record.point === warning.point).forEach((record) => flagged.set(record.position, warning.reason));
+  }
+
+  state.selected = selected;
+  state.outputText = formatOutput(selected, readOutputOptions());
+  renderStats(selected, warnings);
+  renderPreview(selected, flagged);
+  renderList(el.warningsBox, el.warningsList, warnings.length + ' warning(s) — show details',
+    warnings.map((warning) => '#' + warning.position + ' ' + warning.point + ': ' + warning.reason));
+  el.resultSummary.textContent = selected.length
+    ? 'Showing ' + Math.min(selected.length, DEFAULT_LIMITS.maxPreviewRows) + ' of ' + selected.length + ' point(s) to export.'
     : 'Nothing to export.';
   setBusy(false);
 
-  if (result.records.length === 0) {
+  const files = isBatch() ? ' from ' + state.files.length + ' files' : '';
+  const warn = warnings.length ? ' · ' + warnings.length + ' warning(s)' : '';
+  if (records.length === 0) {
     setStatus('No valid rows with this mapping. Check the column numbers against the sample row.', 'warning');
-  } else if (!quiet || result.issues.length) {
+  } else if (!selection.valid) {
+    setStatus(selection.error, 'error');
+  } else if (selected.length === 0) {
+    setStatus('The selected range is outside 1–' + records.length + '. There are ' + records.length + ' point(s).', 'warning');
+  } else if (selection.positions) {
+    setStatus('Exporting ' + selected.length + ' of ' + records.length + ' point(s)' + describeSelection(selected) + warn + '.',
+      warnings.length ? 'warning' : 'success');
+  } else if (!quiet || state.issues.length || warnings.length) {
     setStatus(
-      'Converted ' + result.records.length + ' point(s)' +
-        (result.issues.length ? ', ' + result.issues.length + ' row(s) skipped' : '') +
-        '. Ready to download.',
-      result.issues.length ? 'warning' : 'success'
+      'Converted ' + records.length + ' point(s)' + files +
+        (state.issues.length ? ', ' + state.issues.length + ' row(s) skipped' : '') + warn + '. Ready to download.',
+      state.issues.length || warnings.length ? 'warning' : 'success'
     );
   }
 }
 
 function runAutoDetect({ announce = true } = {}) {
-  if (!state.text) {
+  const first = state.files.find((file) => file.text);
+  if (!first) {
     return false;
   }
-  const detected = autoDetectMapping(state.text);
+  const detected = autoDetectMapping(first.text);
   if (!detected) {
     if (announce) {
       setStatus('Could not detect the columns automatically. Set them by clicking cells in the sample row.', 'warning');
@@ -321,76 +529,92 @@ function runAutoDetect({ announce = true } = {}) {
   return true;
 }
 
-async function selectFile(file) {
-  if (!file) {
+async function selectFiles(fileList) {
+  const picked = [...(fileList ?? [])];
+  if (picked.length === 0) {
     return;
   }
-  if (!isIpktFileName(file.name)) {
-    setStatus('“' + file.name + '” is not an .ipkt file.', 'error');
+  const rejected = picked.filter((file) => !isIpktFileName(file.name) || file.size === 0 || file.size > DEFAULT_LIMITS.maxFileSize);
+  const accepted = picked.filter((file) => !rejected.includes(file)).slice(0, MAX_FILES);
+  if (accepted.length === 0) {
+    setStatus(picked.length === 1
+      ? (!isIpktFileName(picked[0].name) ? '“' + picked[0].name + '” is not an .ipkt file.'
+        : picked[0].size === 0 ? 'The selected file is empty.' : 'The file is larger than the 10 MB limit.')
+      : 'None of the selected files is a valid .ipkt file (max 10 MB each).', 'error');
     return;
   }
-  if (file.size === 0) {
-    setStatus('The selected file is empty.', 'error');
-    return;
-  }
-  if (file.size > DEFAULT_LIMITS.maxFileSize) {
-    setStatus('The file is larger than the 10 MB limit.', 'error');
+  if (accepted.reduce((sum, file) => sum + file.size, 0) > MAX_TOTAL_SIZE) {
+    setStatus('The selected files are larger than 50 MB in total.', 'error');
     return;
   }
 
   const version = ++state.version;
   state.cancelRequested = false;
-  state.file = file;
-  state.bytes = null;
-  state.text = '';
+  state.files = [];
   resetOutput();
   setBusy(true);
-  el.progress.value = 15;
-  setStatus('Reading ' + file.name + '…');
+  el.progress.value = 10;
+  setStatus('Reading ' + (accepted.length === 1 ? accepted[0].name : accepted.length + ' files') + '…');
 
   try {
-    const buffer = await file.arrayBuffer();
-    if (version !== state.version) {
-      return;
+    const loaded = [];
+    for (const [index, file] of accepted.entries()) {
+      const buffer = await file.arrayBuffer();
+      if (version !== state.version) {
+        return;
+      }
+      if (state.cancelRequested) {
+        clearApplication('Loading cancelled.');
+        return;
+      }
+      loaded.push({ name: file.name, size: file.size, bytes: new Uint8Array(buffer), text: '', encoding: '' });
+      el.progress.value = 10 + Math.round(60 * (index + 1) / accepted.length);
     }
-    if (state.cancelRequested) {
-      clearApplication('Loading cancelled.');
-      return;
-    }
-    state.bytes = new Uint8Array(buffer);
-    el.progress.value = 50;
-    el.infoName.textContent = file.name;
-    el.infoName.title = file.name;
-    el.infoSize.textContent = formatBytes(file.size);
-    el.infoEncoding.textContent = '—';
-    el.fileInfo.hidden = false;
-    el.dropZone.classList.add('has-file');
-    el.outName.value = sanitizeDownloadName(file.name.replace(/\.ipkt$/i, '') + '.txt');
-    decodeCurrent();
 
-    if (state.sampleColumns.length === 0) {
-      state.outputText = '';
+    state.files = loaded;
+    const failed = decodeAll();
+    const base = loaded.length === 1 ? loaded[0].name.replace(/\.ipkt$/i, '') : 'ipkt-merged';
+    state.defaultName = sanitizeDownloadName(base + '.txt');
+    el.outName.value = state.defaultName;
+    el.rangeInput.value = '';
+    renderFileInfo();
+
+    if (!hasData()) {
       setBusy(false);
-      renderSample();
-      renderPreview([]);
-      setStatus('No pipe-separated (|) data rows were found in this file.', 'error');
+      setStatus('The file could not be decoded. Try a different text encoding.', 'error');
+      return;
+    }
+    renderSample();
+    if (el.sampleSection.hidden) {
+      setBusy(false);
+      renderPreview([], new Map());
+      setStatus('No pipe-separated (|) data rows were found.', 'error');
       return;
     }
 
     const detected = runAutoDetect({ announce: false });
     convert({ quiet: true });
-    if (state.outputText && el.issuesBox.hidden) {
+    if (state.records.length && el.issuesBox.hidden && el.warningsBox.hidden) {
       setStatus(
-        'Loaded ' + file.name + ' — ' + el.statPoints.textContent + ' point(s) converted' +
-          (detected ? ' with auto-detected columns' : ' using the saved columns') + '. Check the preview, then download.',
+        'Loaded ' + (loaded.length === 1 ? loaded[0].name : loaded.length + ' files') + ' — ' + state.records.length +
+          ' point(s) converted' + (detected ? ' with auto-detected columns' : ' using the saved columns') +
+          '. Check the preview, then download.',
         'success'
       );
     }
+    const notes = [];
+    if (rejected.length) notes.push(rejected.length + ' file(s) ignored (not .ipkt, empty or over 10 MB)');
+    if (picked.length - rejected.length > MAX_FILES) notes.push('only the first ' + MAX_FILES + ' files were loaded');
+    if (failed) notes.push(failed + ' file(s) could not be decoded');
+    if (notes.length) {
+      setStatus(el.status.textContent.replace(/\.$/, '') + ' · Note: ' + notes.join('; ') + '.', 'warning');
+    }
   } catch {
     if (version === state.version) {
-      state.text = '';
+      state.files = [];
+      renderFileInfo();
       setBusy(false);
-      setStatus('The file could not be read or decoded. Try a different text encoding.', 'error');
+      setStatus('The file could not be read.', 'error');
     }
   } finally {
     if (version === state.version) {
@@ -400,14 +624,14 @@ async function selectFile(file) {
   }
 }
 
-function downloadOutput() {
-  if (!state.outputText) {
-    setStatus('Nothing to download yet.', 'error');
-    return;
-  }
-  const filename = sanitizeDownloadName(el.outName.value || 'results.txt');
-  el.outName.value = filename;
-  const blob = new Blob([state.outputText + '\n'], { type: 'text/plain;charset=utf-8' });
+function rangeSuffix() {
+  const range = el.rangeInput.value.trim();
+  return range
+    ? '_' + range.replace(/\s*(-|–|—|\.\.)\s*/g, '-').replace(/[\s,;]+/g, '_').slice(0, 40)
+    : '';
+}
+
+function triggerDownload(blob, filename) {
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement('a');
   anchor.href = url;
@@ -417,7 +641,35 @@ function downloadOutput() {
   anchor.click();
   anchor.remove();
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-  setStatus('Download started: ' + filename, 'success');
+}
+
+function downloadOutput() {
+  if (state.selected.length === 0) {
+    setStatus('Nothing to download yet.', 'error');
+    return;
+  }
+  let filename = sanitizeDownloadName(el.outName.value || 'results.txt');
+  el.outName.value = filename;
+  // Keep separate downloads apart (e.g. points 1-20 and 21-30) unless the user renamed the file.
+  if (filename === state.defaultName) {
+    filename = sanitizeDownloadName(filename.replace(/\.txt$/i, '') + rangeSuffix() + '.txt');
+  }
+
+  if (isBatch() && el.optBatch.value === 'zip') {
+    const options = readOutputOptions();
+    const used = state.files
+      .map((file, fileIndex) => ({ file, records: state.selected.filter((record) => record.fileIndex === fileIndex) }))
+      .filter((entry) => entry.records.length > 0);
+    const names = uniqueNames(used.map((entry) => sanitizeDownloadName(entry.file.name.replace(/\.ipkt$/i, '') + rangeSuffix() + '.txt')));
+    const zip = createZip(used.map((entry, index) => ({ name: names[index], data: formatOutput(entry.records, options) })));
+    const zipName = filename.replace(/\.txt$/i, '') + '.zip';
+    triggerDownload(new Blob([zip], { type: 'application/zip' }), zipName);
+    setStatus('Download started: ' + zipName + ' (' + used.length + ' TXT file(s), ' + state.selected.length + ' point(s)).', 'success');
+    return;
+  }
+
+  triggerDownload(new Blob([state.outputText], { type: 'text/plain;charset=utf-8' }), filename);
+  setStatus('Download started: ' + filename + ' (' + state.selected.length + ' point(s)).', 'success');
 }
 
 async function copyOutput() {
@@ -425,27 +677,26 @@ async function copyOutput() {
     return;
   }
   try {
-    await navigator.clipboard.writeText(state.outputText + '\n');
-    setStatus('Copied ' + el.statPoints.textContent + ' row(s) to the clipboard.', 'success');
+    await navigator.clipboard.writeText(state.outputText);
+    setStatus('Copied ' + state.selected.length + ' row(s) to the clipboard.', 'success');
   } catch {
     setStatus('The browser blocked clipboard access. Use Download instead.', 'warning');
   }
 }
 
-function clearApplication(message = 'Cleared. Drop another .ipkt file to begin.') {
+function clearApplication(message = 'Cleared. Drop .ipkt files to begin.') {
   state.version += 1;
   state.cancelRequested = false;
-  state.file = null;
-  state.bytes = null;
-  state.text = '';
-  state.sampleColumns = [];
+  state.files = [];
+  state.defaultName = '';
   el.fileInput.value = '';
   el.outName.value = '';
-  el.fileInfo.hidden = true;
-  el.dropZone.classList.remove('has-file');
+  el.rangeInput.value = '';
+  el.rangeInput.setAttribute('aria-invalid', 'false');
   markMappingValidity(true);
-  renderSample();
   resetOutput();
+  renderFileInfo();
+  renderSample();
   setBusy(false);
   setStatus(message, 'info');
 }
@@ -476,28 +727,28 @@ function initializeTheme() {
   if (stored === 'dark' || stored === 'light') {
     applyTheme(stored, false);
   } else {
-    const prefersLight = window.matchMedia?.('(prefers-color-scheme: light)').matches;
-    applyTheme(prefersLight ? 'light' : 'dark', false);
+    applyTheme(window.matchMedia?.('(prefers-color-scheme: light)').matches ? 'light' : 'dark', false);
   }
 }
 
 /* ---------- events ---------- */
 
-let mappingTimer = 0;
-function onMappingEdited() {
-  saveSettings();
-  window.clearTimeout(mappingTimer);
-  mappingTimer = window.setTimeout(() => {
-    if (state.text) {
-      convert();
-    } else {
-      markMappingValidity(validateMapping(readMapping()).valid);
-    }
-  }, 250);
+function debounce(fn, delay) {
+  let timer = 0;
+  return () => {
+    window.clearTimeout(timer);
+    timer = window.setTimeout(fn, delay);
+  };
 }
 
+const refreshSelection = () => {
+  if (state.records.length) {
+    applySelection();
+  }
+};
+
 el.dropZone.addEventListener('click', () => el.fileInput.click());
-el.fileInput.addEventListener('change', (event) => selectFile(event.target.files?.[0]));
+el.fileInput.addEventListener('change', (event) => selectFiles(event.target.files));
 el.autoDetectBtn.addEventListener('click', () => {
   if (runAutoDetect()) {
     convert({ quiet: true });
@@ -519,9 +770,51 @@ el.outName.addEventListener('keydown', (event) => {
   }
 });
 
+const onMappingEdited = debounce(() => {
+  if (hasData()) {
+    convert();
+  } else {
+    markMappingValidity(validateMapping(readMapping()).valid);
+  }
+}, 250);
 for (const input of Object.values(mappingInputs)) {
-  input.addEventListener('input', onMappingEdited);
+  input.addEventListener('input', () => {
+    saveSettings();
+    onMappingEdited();
+  });
 }
+
+el.rangeInput.addEventListener('input', debounce(refreshSelection, 200));
+el.rangeInput.addEventListener('keydown', (event) => {
+  if (event.key === 'Enter' && state.selected.length) {
+    downloadOutput();
+  }
+});
+document.querySelectorAll('[data-range]').forEach((button) => {
+  button.addEventListener('click', () => {
+    el.rangeInput.value = button.dataset.range;
+    refreshSelection();
+    el.rangeInput.focus();
+  });
+});
+
+[el.optSeparator, el.optOrder, el.optLineEnding, el.optBatch].forEach((select) => {
+  select.addEventListener('change', () => {
+    saveSettings();
+    updateFormatHint();
+    refreshSelection();
+  });
+});
+el.optZone.addEventListener('change', () => {
+  el.customBounds.hidden = el.optZone.value !== 'custom';
+  saveSettings();
+  refreshSelection();
+});
+const onBoundsEdited = debounce(() => {
+  saveSettings();
+  refreshSelection();
+}, 300);
+boundInputs.forEach((input) => input.addEventListener('input', onBoundsEdited));
 
 el.sampleCells.addEventListener('click', (event) => {
   const cell = event.target.closest('.sample-cell');
@@ -540,18 +833,21 @@ el.sampleCells.addEventListener('click', (event) => {
 
 el.encoding.addEventListener('change', () => {
   saveSettings();
-  if (!state.bytes) {
+  if (state.files.length === 0) {
     return;
   }
-  try {
-    decodeCurrent();
-    convert();
-  } catch {
-    state.text = '';
-    state.outputText = '';
+  const failed = decodeAll();
+  renderFileInfo();
+  if (!hasData()) {
     resetOutput();
+    renderSample();
     setBusy(false);
-    setStatus('The file is not valid ' + encodingLabel(el.encoding.value) + '. Choose another encoding.', 'error');
+    setStatus('The file is not valid ' + (ENCODING_NAMES[el.encoding.value] ?? el.encoding.value) + '. Choose another encoding.', 'error');
+    return;
+  }
+  convert();
+  if (failed) {
+    setStatus(failed + ' file(s) could not be decoded with this encoding.', 'warning');
   }
 });
 
@@ -575,7 +871,7 @@ el.themeToggle.addEventListener('click', () => {
 });
 el.dropZone.addEventListener('drop', (event) => {
   if (!state.isBusy) {
-    selectFile(event.dataTransfer?.files?.[0]);
+    selectFiles(event.dataTransfer?.files);
   }
 });
 // Dropping a file anywhere else should not navigate away from the page.
@@ -584,5 +880,7 @@ el.dropZone.addEventListener('drop', (event) => {
 });
 
 loadSettings();
+el.customBounds.hidden = el.optZone.value !== 'custom';
+updateFormatHint();
 initializeTheme();
 setBusy(false);

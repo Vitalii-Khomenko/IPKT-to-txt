@@ -15,7 +15,16 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - uses: browser-actions/setup-chrome@v1
+        id: chrome
+      - uses: browser-actions/setup-firefox@v1
+        id: firefox
       - name: Committed artifact is up to date
         run: npm run verify
-      - name: Build and test
-        run: npm run check
+      - name: Unit + build tests
+        run: npm run test:unit
+      - name: E2E (Chromium + Firefox)
+        run: npm run test:e2e
+        env:
+          CHROME_BIN: ${{ steps.chrome.outputs.chrome-path }}
+          FIREFOX_BIN: ${{ steps.firefox.outputs.firefox-path }}

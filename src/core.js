@@ -238,3 +238,219 @@ export function sanitizeDownloadName(value) {
 export function isIpktFileName(fileName) {
   return /\.ipkt$/i.test(String(fileName ?? ''));
 }
+
+const MAX_SELECTION_PARTS = 1000;
+
+// Parses a 1-based position selection such as "1-20, 25, 30-" against `total` rows.
+// Empty input selects everything. Returns { valid, error, positions } where
+// positions is a sorted array of unique 1-based positions (or null for "all").
+export function parseSelection(spec, total) {
+  const text = String(spec ?? '').trim();
+  if (!text) {
+    return { valid: true, error: null, positions: null };
+  }
+
+  const parts = text.replace(/\s*(-|–|—|\.\.)\s*/g, '$1').split(/[,;\s]+/).filter(Boolean);
+  if (parts.length > MAX_SELECTION_PARTS) {
+    return { valid: false, error: 'Too many entries in the selection.', positions: null };
+  }
+
+  const selected = new Set();
+  for (const part of parts) {
+    const match = /^(\d+)?(?:(-|–|—|\.\.)(\d+)?)?$/.exec(part);
+    if (!match || (!match[1] && !match[3]) || (!match[2] && !match[1])) {
+      return { valid: false, error: '“' + part + '” is not a valid position or range. Use e.g. 1-20, 25, 30-', positions: null };
+    }
+    const start = match[1] ? Number(match[1]) : 1;
+    const end = match[2] ? (match[3] ? Number(match[3]) : total) : start;
+    if (start < 1 || end < 1) {
+      return { valid: false, error: 'Positions start at 1.', positions: null };
+    }
+    if (start > end) {
+      return { valid: false, error: 'Range “' + part + '” goes backwards. Write it as ' + end + '-' + start + '.', positions: null };
+    }
+    for (let position = start; position <= Math.min(end, total); position += 1) {
+      selected.add(position);
+    }
+  }
+
+  return { valid: true, error: null, positions: [...selected].sort((left, right) => left - right) };
+}
+
+/* ---------- output options ---------- */
+
+export const SEPARATORS = Object.freeze({ space: ' ', tab: '\t', comma: ',', semicolon: ';' });
+export const COLUMN_ORDERS = Object.freeze({ pxyz: ['point', 'x', 'y', 'z'], pyxz: ['point', 'y', 'x', 'z'] });
+export const LINE_ENDINGS = Object.freeze({ lf: '\n', crlf: '\r\n' });
+export const DEFAULT_OUTPUT = Object.freeze({ separator: 'space', order: 'pxyz', lineEnding: 'lf' });
+
+export function normalizeOutputOptions(options) {
+  return {
+    separator: Object.hasOwn(SEPARATORS, options?.separator) ? options.separator : DEFAULT_OUTPUT.separator,
+    order: Object.hasOwn(COLUMN_ORDERS, options?.order) ? options.order : DEFAULT_OUTPUT.order,
+    lineEnding: Object.hasOwn(LINE_ENDINGS, options?.lineEnding) ? options.lineEnding : DEFAULT_OUTPUT.lineEnding
+  };
+}
+
+// Full file text (with trailing line ending) for the given records and output options.
+export function formatOutput(records, options = DEFAULT_OUTPUT) {
+  const { separator, order, lineEnding } = normalizeOutputOptions(options);
+  const sep = SEPARATORS[separator];
+  const eol = LINE_ENDINGS[lineEnding];
+  if (records.length === 0) {
+    return '';
+  }
+  const lines = records.map((record) => {
+    const fields = COLUMN_ORDERS[order]
+      .map((key) => key === 'point'
+        // A separator inside a point name would shift columns: replace it.
+        ? String(record.point).split(sep).join('_')
+        : record[key])
+      .filter((value, index, all) => !(index === all.length - 1 && !value));
+    return fields.join(sep);
+  });
+  return lines.join(eol) + eol;
+}
+
+/* ---------- data checks ---------- */
+
+// Plausible bounds for common German / European grids (X = easting, Y = northing).
+export const COORDINATE_ZONES = Object.freeze({
+  off: null,
+  gk: { label: 'Gauss–Krüger (DE)', x: [1000000, 5999999.999], y: [5200000, 6200000] },
+  utm: { label: 'UTM (E 100k–900k)', x: [100000, 900000], y: [0, 10000000] },
+  utmzone: { label: 'UTM with zone prefix (32…/33…)', x: [31000000, 33999999.999], y: [5200000, 6200000] }
+});
+
+export function checkRecords(records, { zone = 'off', bounds = null } = {}) {
+  const warnings = [];
+  const range = zone === 'custom' ? bounds : COORDINATE_ZONES[zone];
+
+  if (range && Array.isArray(range.x) && Array.isArray(range.y)) {
+    const inside = (value, [min, max]) => {
+      const number = Number(value);
+      return (!Number.isFinite(min) || number >= min) && (!Number.isFinite(max) || number <= max);
+    };
+    for (const record of records) {
+      const badX = !inside(record.x, range.x);
+      const badY = !inside(record.y, range.y);
+      if (badX || badY) {
+        warnings.push({
+          type: 'range',
+          position: record.position,
+          point: record.point,
+          reason: (badX ? 'X ' + record.x : '') + (badX && badY ? ', ' : '') + (badY ? 'Y ' + record.y : '') + ' outside the expected range'
+        });
+      }
+    }
+  }
+
+  const seen = new Map();
+  for (const record of records) {
+    const list = seen.get(record.point) ?? [];
+    list.push(record.position);
+    seen.set(record.point, list);
+  }
+  for (const [point, positions] of seen) {
+    if (positions.length > 1) {
+      warnings.push({ type: 'duplicate', position: positions[0], point, reason: 'Duplicate point name at #' + positions.join(', #') });
+    }
+  }
+
+  return warnings.sort((left, right) => (left.position ?? 0) - (right.position ?? 0));
+}
+
+/* ---------- ZIP (stored, no compression) for batch downloads ---------- */
+
+const CRC_TABLE = (() => {
+  const table = new Uint32Array(256);
+  for (let n = 0; n < 256; n += 1) {
+    let c = n;
+    for (let k = 0; k < 8; k += 1) {
+      c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1;
+    }
+    table[n] = c >>> 0;
+  }
+  return table;
+})();
+
+export function crc32(bytes) {
+  let crc = 0xFFFFFFFF;
+  for (const byte of bytes) {
+    crc = CRC_TABLE[(crc ^ byte) & 0xFF] ^ (crc >>> 8);
+  }
+  return (crc ^ 0xFFFFFFFF) >>> 0;
+}
+
+export function createZip(entries, date = new Date()) {
+  const encoder = new TextEncoder();
+  const dosTime = (date.getHours() << 11) | (date.getMinutes() << 5) | (date.getSeconds() >> 1);
+  const dosDate = ((Math.max(date.getFullYear(), 1980) - 1980) << 9) | ((date.getMonth() + 1) << 5) | date.getDate();
+  const locals = [];
+  const centrals = [];
+  let offset = 0;
+
+  for (const entry of entries) {
+    const name = encoder.encode(entry.name);
+    const data = typeof entry.data === 'string' ? encoder.encode(entry.data) : entry.data;
+    const crc = crc32(data);
+
+    const local = new DataView(new ArrayBuffer(30));
+    local.setUint32(0, 0x04034B50, true);
+    local.setUint16(4, 20, true);
+    local.setUint16(6, 0x0800, true); // UTF-8 file names
+    local.setUint16(8, 0, true); // stored
+    local.setUint16(10, dosTime, true);
+    local.setUint16(12, dosDate, true);
+    local.setUint32(14, crc, true);
+    local.setUint32(18, data.length, true);
+    local.setUint32(22, data.length, true);
+    local.setUint16(26, name.length, true);
+    locals.push(new Uint8Array(local.buffer), name, data);
+
+    const central = new DataView(new ArrayBuffer(46));
+    central.setUint32(0, 0x02014B50, true);
+    central.setUint16(4, 20, true);
+    central.setUint16(6, 20, true);
+    central.setUint16(8, 0x0800, true);
+    central.setUint16(10, 0, true);
+    central.setUint16(12, dosTime, true);
+    central.setUint16(14, dosDate, true);
+    central.setUint32(16, crc, true);
+    central.setUint32(20, data.length, true);
+    central.setUint32(24, data.length, true);
+    central.setUint16(28, name.length, true);
+    central.setUint32(42, offset, true);
+    centrals.push(new Uint8Array(central.buffer), name);
+
+    offset += 30 + name.length + data.length;
+  }
+
+  const centralSize = centrals.reduce((sum, part) => sum + part.length, 0);
+  const end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054B50, true);
+  end.setUint16(8, entries.length, true);
+  end.setUint16(10, entries.length, true);
+  end.setUint32(12, centralSize, true);
+  end.setUint32(16, offset, true);
+
+  const parts = [...locals, ...centrals, new Uint8Array(end.buffer)];
+  const out = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0));
+  let cursor = 0;
+  for (const part of parts) {
+    out.set(part, cursor);
+    cursor += part.length;
+  }
+  return out;
+}
+
+// Makes file names unique inside a ZIP: a.txt, a (2).txt, …
+export function uniqueNames(names) {
+  const used = new Map();
+  return names.map((name) => {
+    const key = name.toLowerCase();
+    const count = (used.get(key) ?? 0) + 1;
+    used.set(key, count);
+    return count === 1 ? name : name.replace(/(\.[^.]*)?$/, ' (' + count + ')$1');
+  });
+}

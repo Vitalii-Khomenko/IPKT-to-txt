@@ -4,10 +4,10 @@
 
 **Offline survey-point converter for `.ipkt` files**
 
-Drop an IPKT export, get a clean `POINT X Y Z` text file. Single HTML file · zero dependencies · nothing leaves your machine.
+Drop one or many IPKT exports and get a clean `POINT X Y Z` text file. Single HTML file · zero dependencies · nothing leaves your machine.
 
 [![check](https://github.com/Vitalii-Khomenko/IPKT-to-txt/actions/workflows/check.yml/badge.svg)](https://github.com/Vitalii-Khomenko/IPKT-to-txt/actions/workflows/check.yml)
-![version](https://img.shields.io/badge/version-3.0.0-22d3ee?style=flat-square)
+![version](https://img.shields.io/badge/version-3.1.0-22d3ee?style=flat-square)
 ![runtime](https://img.shields.io/badge/runtime-browser-0d1117?style=flat-square)
 ![dependencies](https://img.shields.io/badge/dependencies-0-34d399?style=flat-square)
 ![network](https://img.shields.io/badge/network-none-a78bfa?style=flat-square)
@@ -23,8 +23,9 @@ Drop an IPKT export, get a clean `POINT X Y Z` text file. Single HTML file · ze
 
 1. Download **[`ipkt_to_txt.html`](ipkt_to_txt.html)**.
 2. Open it in any modern browser (Chrome, Firefox, Edge, Safari). No install, no server.
-3. Drop an `.ipkt` file onto the page.
-4. Check the preview, then click **Download TXT**.
+3. Drop one or more `.ipkt` files onto the page.
+4. *(Optional)* Type the points you need in **Points to export**, e.g. `1-20`.
+5. Check the preview, then click **Download TXT**.
 
 That's it. Encoding and column layout are detected automatically.
 
@@ -41,10 +42,14 @@ output  FP1.2 500123.45678 5400456.78901 101.23456
 | **Smart column detection** | Finds the `YXZ` / `XYZ` marker. Without a marker, it falls back to a statistical guess (text column plus the three largest numeric columns). |
 | **Encoding auto-detect** | Detects UTF-8, Windows-1252 (Western/German: `ä ö ü ß`) and Windows-1251 (Cyrillic). You can override it by hand. |
 | **Visual mapping** | The first data row shows as color-coded cells. Click a cell to assign it to Point / X / Y / Z. |
+| **Point range export** | Export only some points: `1-20`, `21-30`, `1, 5, 9`, `30-` (30 to the end) or a mix like `1-10, 15, 40-`. Positions match the `#` column in the preview. |
+| **Batch mode** | Drop up to 20 files at once. Merge them into one TXT, or download one TXT per file as a ZIP. |
+| **Output options** | Separator (space / tab / comma / semicolon), column order (`P X Y Z` or `P Y X Z`), line endings (LF / CRLF). |
+| **Data checks** | Duplicate point names are always flagged. An optional coordinate check covers Gauss–Krüger (DE), UTM, UTM with zone prefix, or custom bounds. |
 | **Live re-conversion** | Changing a column number or the encoding updates the preview right away. |
 | **Validation report** | Counts points, skipped rows and points without Z, and lists each skipped line with its reason. |
 | **Precision-safe** | Keeps coordinates exactly as written (no float rounding). Decimal commas become dots. |
-| **Export** | Download as `.txt` or copy to the clipboard. |
+| **Export** | Download as `.txt` (or `.zip` in batch mode) or copy to the clipboard. With a range set, the file name gets a suffix (`site_1-20.txt`), so separate downloads never overwrite each other. |
 | **Dark / light theme** | Follows your system theme. The toggle is remembered. |
 
 ## Output format
@@ -53,7 +58,8 @@ output  FP1.2 500123.45678 5400456.78901 101.23456
 POINT_NAME X Y [Z]
 ```
 
-- Single-space separated, one point per line, LF line endings, UTF-8.
+- By default: space separated, one point per line, LF line endings, UTF-8. All of these can be changed in **03 Format & checks**.
+- If a point name contains the chosen separator (e.g. a comma), that character becomes `_` so the columns stay aligned.
 - Spaces inside point names become hyphens (`2970CV 2069` → `2970CV-2069`).
 - If Z is empty, the line has three fields.
 
@@ -85,12 +91,16 @@ Requires Node.js ≥ 20. No `npm install` is needed, because there are no depend
 
 ```bash
 npm run build    # src/ → ipkt_to_txt.html (inlines JS/CSS, computes CSP hashes)
-npm test         # unit tests + build integrity test
+npm test         # everything: unit, build integrity, E2E in real browsers
+npm run test:unit
+npm run test:e2e # headless Chromium (CDP) + Firefox (WebDriver BiDi); missing browsers are skipped
 npm run check    # build + test
 npm run verify   # fails if the committed ipkt_to_txt.html is stale
 ```
 
-CI (GitHub Actions) runs `check` and `verify` on every push and pull request.
+CI (GitHub Actions) runs `verify` and the full test suite, including Chromium **and** Firefox E2E, on every push and pull request.
+
+The E2E suite has no dependencies. It drives the browsers directly through their debugging protocols and covers: CSP and script start, the file picker, drag and drop, auto-detect, range selection, output options, coordinate checks, sample-cell mapping, batch merge and ZIP download (the ZIP is checked for integrity), and any console errors.
 
 ```
 src/
@@ -103,6 +113,7 @@ scripts/
 tests/
   core.test.mjs   converter logic
   build.test.mjs  artifact integrity (CSP hashes, no innerHTML, valid JS)
+  e2e.test.mjs    real-browser tests (Chromium via CDP, Firefox via BiDi)
 docs/             screenshots
 ```
 

@@ -1,5 +1,15 @@
 # Changelog
 
+## 3.1.0 — 2026-11-27
+
+### Added
+- **Point range export.** The new *Points to export* field accepts `1-20`, `21-30`, `1, 5, 9`, `30-` (to the end), or a mix like `1-10, 15, 40-`. There are quick buttons for All / 1–20 / 21–30. The file name gets a range suffix (`site_1-20.txt`).
+- **Batch mode.** Drop up to 20 `.ipkt` files. Merge them into one TXT or download one TXT per file as a ZIP (built-in ZIP writer, no dependencies).
+- **Output options.** Separator (space / tab / comma / semicolon), column order (`P X Y Z` / `P Y X Z`), line endings (LF / CRLF). Saved automatically.
+- **Data checks.** Duplicate point names are always flagged. An optional coordinate check covers Gauss–Krüger (DE), UTM, UTM with zone prefix, or custom bounds. Flagged rows are highlighted in the preview.
+- **E2E tests** in real browsers: Chromium (CDP) and Firefox (WebDriver BiDi), also in CI.
+- New *Warnings* and *To export* counters.
+
 ## 3.0.0 — 2026-11-27
 
 ### Fixed

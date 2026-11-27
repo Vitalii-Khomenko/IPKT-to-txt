@@ -1,6 +1,6 @@
 # Technical Specification
 
-> IPKT → TXT Converter · v3.0.0
+> IPKT → TXT Converter · v3.1.0
 
 ## 1. Goal
 
@@ -28,7 +28,7 @@ Convert local IPKT survey-point files into plain `POINT X Y [Z]` text. All data 
 
 | ID | Requirement |
 |---|---|
-| F1 | Accept one file with an `.ipkt` extension, from 1 byte to 10 MB. |
+| F1 | Accept 1–20 files with an `.ipkt` extension, from 1 byte to 10 MB each and 50 MB in total. Invalid files are ignored with a note. |
 | F2 | Encoding `auto`: strict UTF-8 first. Otherwise choose Windows-1251 if bytes `0xC0–0xFF` are at least 50 % of ASCII letters, else Windows-1252. Strip the BOM. |
 | F3 | Manual override with `utf-8` (strict), `windows-1252` or `windows-1251`. |
 | F4 | A data row is a non-empty line that does not start with `#` and contains `\|`. |
@@ -39,6 +39,10 @@ Convert local IPKT survey-point files into plain `POINT X Y [Z]` text. All data 
 | F9 | Output is `POINT X Y [Z]`, joined with LF, with a trailing newline, in UTF-8. Numeric text is kept exactly as written (only `,` becomes `.`). |
 | F10 | Skipped rows are reported with a line number and reason (first 25 shown). |
 | F11 | Loading a file triggers auto-detect and conversion. Editing the mapping or encoding re-converts it. |
+| F12 | Point selection (`parseSelection`): comma, semicolon or space separated items. Each item is `n`, `a-b`, `a-` (to the end) or `-b` (from 1); `–`, `—` and `..` are accepted as dashes. Positions are 1-based in the converted list (across all files), de-duplicated, and kept in file order. Backwards ranges, `0` and other text are rejected with a message. |
+| F13 | Output options (`formatOutput`): separator `space\|tab\|comma\|semicolon`, order `pxyz\|pyxz`, line ending `lf\|crlf`. Every line ends with the line ending. A separator inside a point name becomes `_`. |
+| F14 | Batch: one mapping for all files (auto-detected from the first file). Records are numbered across files. Output is either merged, or a stored ZIP (CRC-32, UTF-8 names, unique names) with one TXT per file that has selected points. |
+| F15 | Checks (`checkRecords`): duplicate names (always on), plus bounds `gk` X 1,000,000–5,999,999.999 / Y 5,200,000–6,200,000, `utm` X 100,000–900,000 / Y 0–10,000,000, `utmzone` X 31,000,000–33,999,999.999 / Y 5,200,000–6,200,000, or custom (an empty limit means open). Warnings never remove points. |
 
 ## 4. Security requirements
 
@@ -60,7 +64,9 @@ npm run check    # build + all tests
 npm run verify   # committed artifact matches sources
 ```
 
-The test suite covers: valid conversion, comment skipping, empty Z, invalid mappings, malformed coordinates, marker detection, a real-format fixture (padded columns, CRLF, Latin-1 header), encoding detection (UTF-8, cut multibyte, 1252, 1251, BOM), filename sanitizing, JS syntax of the bundle, absence of `innerHTML`, and CSP hash integrity.
+**E2E** (`tests/e2e.test.mjs`, Chromium via CDP and Firefox via WebDriver BiDi, no dependencies): the app starts under CSP, file picker, drag and drop (Chromium), auto-detect, range selection, output options, coordinate checks, sample-cell assignment, batch merge, ZIP download with integrity check (Chromium), and no console errors.
+
+The unit test suite covers: point selection parsing, output formatting options, duplicate and zone checks, ZIP structure and CRC-32, valid conversion, comment skipping, empty Z, invalid mappings, malformed coordinates, marker detection, a real-format fixture (padded columns, CRLF, Latin-1 header), encoding detection (UTF-8, cut multibyte, 1252, 1251, BOM), filename sanitizing, JS syntax of the bundle, absence of `innerHTML`, and CSP hash integrity.
 
 ## 6. Known failure mode (fixed in v3.0.0)
 

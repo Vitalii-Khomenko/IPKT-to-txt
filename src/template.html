@@ -27,7 +27,7 @@
     </header>
 
     <p id="status" class="status" role="status" aria-live="polite" data-status="info">
-      Drop an .ipkt file to begin.
+      Drop one or more .ipkt files to begin.
     </p>
 
     <main class="layout">
@@ -35,14 +35,14 @@
       <section class="panel" aria-labelledby="stepSource">
         <header class="panel-head">
           <span class="step">01</span>
-          <h2 id="stepSource">Source file</h2>
+          <h2 id="stepSource">Source files</h2>
         </header>
 
-        <input id="fileInput" class="visually-hidden" type="file" accept=".ipkt">
+        <input id="fileInput" class="visually-hidden" type="file" accept=".ipkt" multiple>
         <button id="dropZone" class="drop-zone" type="button" aria-describedby="dropZoneHint">
           <span class="drop-icon" aria-hidden="true">⇪</span>
-          <span class="drop-title">Drop .ipkt file here</span>
-          <span id="dropZoneHint" class="drop-hint">or click to browse · max 10 MB</span>
+          <span class="drop-title">Drop .ipkt files here</span>
+          <span id="dropZoneHint" class="drop-hint">or click to browse · up to 20 files · 10 MB each</span>
         </button>
 
         <dl id="fileInfo" class="file-info" hidden>
@@ -50,6 +50,7 @@
           <div><dt>Size</dt><dd id="infoSize">—</dd></div>
           <div><dt>Encoding</dt><dd id="infoEncoding">—</dd></div>
         </dl>
+        <ul id="fileList" class="file-list" aria-label="Loaded files" hidden></ul>
       </section>
 
       <!-- STEP 02 -->
@@ -102,18 +103,84 @@
       </section>
 
       <!-- STEP 03 -->
-      <section class="panel panel-wide" aria-labelledby="stepOutput">
+      <section class="panel panel-wide" aria-labelledby="stepFormat">
         <header class="panel-head">
           <span class="step">03</span>
+          <h2 id="stepFormat">Format &amp; checks</h2>
+        </header>
+        <div class="options-grid">
+          <label class="field" for="optSeparator">Separator
+            <select id="optSeparator">
+              <option value="space">Space</option>
+              <option value="tab">Tab</option>
+              <option value="comma">Comma ,</option>
+              <option value="semicolon">Semicolon ;</option>
+            </select>
+          </label>
+          <label class="field" for="optOrder">Column order
+            <select id="optOrder">
+              <option value="pxyz">Point X Y Z</option>
+              <option value="pyxz">Point Y X Z</option>
+            </select>
+          </label>
+          <label class="field" for="optLineEnding">Line endings
+            <select id="optLineEnding">
+              <option value="lf">LF (Linux / macOS)</option>
+              <option value="crlf">CRLF (Windows)</option>
+            </select>
+          </label>
+          <label class="field" for="optZone">Coordinate check
+            <select id="optZone">
+              <option value="off">Off</option>
+              <option value="gk">Gauss–Krüger (DE)</option>
+              <option value="utm">UTM (E 100k–900k)</option>
+              <option value="utmzone">UTM with zone prefix (32…)</option>
+              <option value="custom">Custom bounds…</option>
+            </select>
+          </label>
+          <label id="batchModeField" class="field" for="optBatch" hidden>Multiple files
+            <select id="optBatch">
+              <option value="merge">Merge into one TXT</option>
+              <option value="zip">One TXT per file (ZIP)</option>
+            </select>
+          </label>
+        </div>
+        <div id="customBounds" class="bounds-grid" hidden>
+          <label class="field" for="boundXMin">X min<input id="boundXMin" type="number" step="any" inputmode="decimal"></label>
+          <label class="field" for="boundXMax">X max<input id="boundXMax" type="number" step="any" inputmode="decimal"></label>
+          <label class="field" for="boundYMin">Y min<input id="boundYMin" type="number" step="any" inputmode="decimal"></label>
+          <label class="field" for="boundYMax">Y max<input id="boundYMax" type="number" step="any" inputmode="decimal"></label>
+        </div>
+        <p class="helper">Duplicate point names are always flagged. The coordinate check warns about points outside the chosen grid, but they are still exported.</p>
+      </section>
+
+      <!-- STEP 04 -->
+      <section class="panel panel-wide" aria-labelledby="stepOutput">
+        <header class="panel-head">
+          <span class="step">04</span>
           <h2 id="stepOutput">Output</h2>
-          <span class="format-hint push"><code>POINT X Y Z</code></span>
+          <span class="format-hint push"><code id="formatHint">POINT X Y Z</code></span>
         </header>
 
         <div class="stats" aria-label="Conversion summary">
-          <div class="stat"><span id="statPoints" class="stat-value">0</span><span class="stat-label">Points</span></div>
+          <div class="stat"><span id="statPoints" class="stat-value">0</span><span class="stat-label">Points in file</span></div>
+          <div class="stat"><span id="statSelected" class="stat-value">0</span><span class="stat-label">To export</span></div>
           <div class="stat"><span id="statSkipped" class="stat-value">0</span><span class="stat-label">Skipped</span></div>
           <div class="stat"><span id="statNoZ" class="stat-value">0</span><span class="stat-label">Without Z</span></div>
+          <div class="stat"><span id="statWarnings" class="stat-value">0</span><span class="stat-label">Warnings</span></div>
         </div>
+
+        <div class="range-row">
+          <label class="field grow" for="rangeInput">Points to export
+            <input id="rangeInput" type="text" maxlength="2000" placeholder="All points — or e.g. 1-20, 25, 30-" spellcheck="false" autocomplete="off" aria-describedby="rangeHint">
+          </label>
+          <div class="range-chips" role="group" aria-label="Quick selection">
+            <button class="button ghost small" type="button" data-range="">All</button>
+            <button class="button ghost small" type="button" data-range="1-20">1–20</button>
+            <button class="button ghost small" type="button" data-range="21-30">21–30</button>
+          </div>
+        </div>
+        <p id="rangeHint" class="helper">Positions match the <code>#</code> column in the preview. Use <code>1-20</code> for a range, <code>1, 5, 9</code> for single points, <code>30-</code> for “30 to the end”, or mix them: <code>1-10, 15, 40-</code>.</p>
 
         <progress id="progress" class="progress" value="0" max="100" aria-label="Processing progress"></progress>
 
@@ -130,6 +197,11 @@
           </div>
         </div>
 
+        <details id="warningsBox" class="issues" hidden>
+          <summary id="warningsSummary">Warnings</summary>
+          <ul id="warningsList"></ul>
+        </details>
+
         <details id="issuesBox" class="issues" hidden>
           <summary id="issuesSummary">Skipped rows</summary>
           <ul id="issuesList"></ul>
@@ -143,7 +215,7 @@
           <div class="table-scroll">
             <table class="preview" aria-describedby="resultSummary">
               <thead>
-                <tr><th scope="col">#</th><th scope="col">Point</th><th scope="col">X</th><th scope="col">Y</th><th scope="col">Z</th></tr>
+                <tr><th scope="col">#</th><th id="previewFileCol" scope="col" class="col-file" hidden>File</th><th scope="col" class="h-point">Point</th><th id="previewColA" scope="col" data-axis="x">X</th><th id="previewColB" scope="col" data-axis="y">Y</th><th scope="col" class="h-z">Z</th></tr>
               </thead>
               <tbody id="previewBody">
                 <tr class="empty"><td colspan="5">Waiting for input…</td></tr>

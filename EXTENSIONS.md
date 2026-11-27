@@ -2,6 +2,14 @@
 
 The app stays **offline and dependency-free**. Every item below must keep that privacy and security model.
 
+## ✅ Done in 3.1.0
+
+- **Browser E2E tests.** Headless Chromium (CDP) and Firefox (WebDriver BiDi): file pick, drag and drop, mapping clicks, range selection, options, and download/ZIP checks. No dependencies.
+- **Output options.** Separator (space / tab / comma / semicolon), column order (`P X Y Z` / `P Y X Z`), LF / CRLF.
+- **Batch mode.** Up to 20 files, merged into one TXT or one TXT per file in a ZIP.
+- **Data checks.** Duplicate point names, plus optional coordinate bounds (Gauss–Krüger, UTM, UTM with zone prefix, custom).
+- **Point range export.** `1-20`, `21-30`, `1, 5, 9`, `30-`.
+
 ## ✅ Done in 3.0.0
 
 - Skipped-row report with line numbers
@@ -12,10 +20,8 @@ The app stays **offline and dependency-free**. Every item below must keep that p
 
 ## Next
 
-- [ ] **Browser E2E tests.** Headless Chromium and Firefox: file pick, drag and drop, mapping clicks, download.
-- [ ] **Output options.** Selectable separator (space / tab / comma / semicolon), column order (`P Y X Z`) and CRLF line endings.
-- [ ] **Batch mode.** Convert several `.ipkt` files at once and download a merged file or one file per input.
-- [ ] **Range checks.** Optional warnings for X/Y outside an expected zone (e.g. Gauss–Krüger / UTM band) and for duplicate point names.
+- [ ] Per-file column auto-detect in batch mode (currently the first file's layout is used for all files).
+- [ ] Point *name* filters (e.g. `MQ*`) in addition to position ranges.
 
 ## Later
 
