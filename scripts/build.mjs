@@ -43,5 +43,15 @@ if (output.includes('__CSP__') || output.includes('__STYLES__') || output.includ
   throw new Error('Build failed: a template placeholder was not replaced.');
 }
 
-await writeFile(outputFile, output, 'utf8');
-console.log('Built ' + outputFile);
+if (process.argv.includes('--check')) {
+  // Verify the committed artifact matches the sources (stale CSP hashes block the whole app).
+  const current = await readFile(outputFile, 'utf8').catch(() => '');
+  if (current !== output) {
+    console.error('ipkt_to_txt.html is out of date. Run: npm run build');
+    process.exit(1);
+  }
+  console.log('ipkt_to_txt.html is up to date.');
+} else {
+  await writeFile(outputFile, output, 'utf8');
+  console.log('Built ' + outputFile);
+}

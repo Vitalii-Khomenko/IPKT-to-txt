@@ -1,39 +1,29 @@
-# Future Improvements
+# Roadmap
 
-The current application deliberately remains offline and dependency-free. Future work should preserve that privacy and security model.
+The app stays **offline and dependency-free**. Every item below must keep that privacy and security model.
 
-## High priority
+## ✅ Done in 3.0.0
 
-### End-to-end browser testing
+- Skipped-row report with line numbers
+- Western (Windows-1252) encoding detection
+- Live preview and automatic conversion
+- Stale-artifact guard (`npm run verify`)
+- CI: GitHub Action runs `check` + `verify` on every push
 
-- Add browser tests for file selection, drag and drop, tap-to-assign mapping, cancellation, settings persistence, and download initiation.
-- Run the tests in current Chromium, Firefox, and Safari-equivalent environments.
+## Next
 
-### Large-file architecture
+- [ ] **Browser E2E tests.** Headless Chromium and Firefox: file pick, drag and drop, mapping clicks, download.
+- [ ] **Output options.** Selectable separator (space / tab / comma / semicolon), column order (`P Y X Z`) and CRLF line endings.
+- [ ] **Batch mode.** Convert several `.ipkt` files at once and download a merged file or one file per input.
+- [ ] **Range checks.** Optional warnings for X/Y outside an expected zone (e.g. Gauss–Krüger / UTM band) and for duplicate point names.
 
-- Add a bounded streaming parser before increasing the 10 MB limit.
-- Measure memory use and responsiveness on target mobile devices.
-- Introduce a worker only with a reviewed CSP change and a tested cancellation protocol.
+## Later
 
-### Data-quality reporting
+- [ ] CSV / GeoJSON export (needs coordinate-system metadata and spreadsheet-injection safety).
+- [ ] Mapping presets (save, name, import and export).
+- [ ] Streaming parser for files over 10 MB, in a worker with a reviewed CSP change.
+- [ ] Installable PWA for offline use on tablets in the field.
 
-- Show a per-file summary of skipped-row reasons and line numbers without echoing sensitive survey data.
-- Add optional X/Y/Z range checks and configurable decimal conventions.
-- Make the mapping confidence from auto-detection visible to the user.
+## Out of scope (needs a new security review)
 
-## Medium priority
-
-### Workflow improvements
-
-- Add a validated mapping preset manager with import and export.
-- Allow saving a safe download-name template.
-- Support multiple local files sequentially with explicit user confirmation and bounded total memory.
-
-### Output formats
-
-- Add CSV and GeoJSON export only after defining coordinate-system metadata and spreadsheet-safety requirements.
-- Add configurable column order while keeping strict validation and safe filename handling.
-
-## Requires a new security review
-
-Cloud storage, telemetry, analytics, online conversion, executable user-defined rules, and arbitrary regular expressions are out of scope. Each would change the trust boundary and requires explicit consent, authentication design, data-retention rules, threat modeling, and a new security audit.
+Cloud storage, telemetry, analytics, server-side conversion, user-defined scripts or regular expressions.

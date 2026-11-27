@@ -1,3 +1,8 @@
-2024-08-29_Festpkt_Defo.ipkt
-2970_R.txt
-2970_R.ipkt
+# Survey data — never commit real coordinates
+*.ipkt
+*.IPKT
+*.txt
+*.TXT
+
+node_modules/
+.DS_Store

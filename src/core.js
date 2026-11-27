@@ -185,20 +185,45 @@ export function autoDetectMapping(text, limits = DEFAULT_LIMITS) {
   return validateMapping(mapping).valid ? mapping : null;
 }
 
-export function decodeIpktBytes(bytes, encoding = 'auto') {
-  const decode = (label, fatal) => new TextDecoder(label, { fatal }).decode(bytes);
-  if (encoding === 'utf-8') {
-    return decode('utf-8', true);
-  }
-  if (encoding === 'windows-1251') {
-    return decode('windows-1251', false);
-  }
+export const ENCODINGS = Object.freeze(['auto', 'utf-8', 'windows-1252', 'windows-1251']);
 
-  try {
-    return decode('utf-8', true);
-  } catch {
-    return decode('windows-1251', false);
+// Cyrillic single-byte text is dominated by bytes 0xC0-0xFF; Western European
+// text (German umlauts, ß) is mostly ASCII with a few high bytes.
+export function guessLegacyEncoding(bytes) {
+  const view = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  let letters = 0;
+  let cyrillicRange = 0;
+  for (const byte of view) {
+    if ((byte >= 0x41 && byte <= 0x5A) || (byte >= 0x61 && byte <= 0x7A)) {
+      letters += 1;
+    } else if (byte >= 0xC0) {
+      cyrillicRange += 1;
+    }
   }
+  return cyrillicRange > 0 && cyrillicRange >= letters * 0.5 ? 'windows-1251' : 'windows-1252';
+}
+
+export function detectEncoding(bytes) {
+  try {
+    // stream: true tolerates a multi-byte character cut off at the end of a sample slice.
+    new TextDecoder('utf-8', { fatal: true }).decode(bytes, { stream: true });
+    return 'utf-8';
+  } catch {
+    return guessLegacyEncoding(bytes);
+  }
+}
+
+export function decodeIpktBytes(bytes, encoding = 'auto') {
+  return decodeIpkt(bytes, encoding).text;
+}
+
+export function decodeIpkt(bytes, encoding = 'auto') {
+  const label = encoding === 'auto' ? detectEncoding(bytes) : encoding;
+  if (!ENCODINGS.includes(label) || label === 'auto') {
+    throw new RangeError('Unsupported encoding: ' + encoding);
+  }
+  const text = new TextDecoder(label, { fatal: label === 'utf-8' }).decode(bytes);
+  return { text: text.replace(/^﻿/, ''), encoding: label };
 }
 
 export function sanitizeDownloadName(value) {

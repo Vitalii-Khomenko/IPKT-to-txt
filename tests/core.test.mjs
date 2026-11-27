@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   autoDetectMapping,
+  decodeIpkt,
   decodeIpktBytes,
+  detectEncoding,
   firstDataRow,
   formatTxt,
   isIpktFileName,
@@ -84,4 +86,40 @@ test('decodes UTF-8 input and sanitizes download file names', () => {
   assert.equal(sanitizeDownloadName('already.txt'), 'already.txt');
   assert.equal(isIpktFileName('survey.IPKT'), true);
   assert.equal(isIpktFileName('survey.txt'), false);
+});
+
+test('auto-detects legacy encodings: Western (German) vs Cyrillic', () => {
+  // "Höhe Straße" in Windows-1252
+  const german = Uint8Array.from([0x48, 0xF6, 0x68, 0x65, 0x20, 0x53, 0x74, 0x72, 0x61, 0xDF, 0x65]);
+  assert.equal(detectEncoding(german), 'windows-1252');
+  assert.equal(decodeIpktBytes(german), 'Höhe Straße');
+
+  // "Точка" in Windows-1251
+  const cyrillic = Uint8Array.from([0xD2, 0xEE, 0xF7, 0xEA, 0xE0]);
+  assert.equal(detectEncoding(cyrillic), 'windows-1251');
+  assert.equal(decodeIpktBytes(cyrillic), 'Точка');
+
+  assert.equal(detectEncoding(new TextEncoder().encode('Höhe')), 'utf-8');
+  // A UTF-8 character cut at a sample boundary is still UTF-8.
+  assert.equal(detectEncoding(new TextEncoder().encode('ab ö').slice(0, 4)), 'utf-8');
+  assert.equal(decodeIpkt(new TextEncoder().encode('\uFEFFP1'), 'utf-8').text, 'P1');
+  assert.throws(() => decodeIpkt(german, 'utf-8'));
+});
+
+test('converts a Leica-style IPKT export with padded columns and CRLF', () => {
+  const text = [
+    '# @Kommentar=',
+    '#<LfNr>+BC+<-OS->+GC+<GDim>+<GExz>+<---Punktnummer---->+<K>+<-RechtsWert->+<--HochWert-->+<----H\u00f6he---->',
+    ' 000001|  |      |  |      |      |                1001|YXZ|  500123.45678| 5400456.78901|     101.23456|2026-01-15T09:01:00|      |',
+    ' 000002|  |      |  |      |      |      MQ1.8-BODEN.15|YXZ|  500200.10000| 5400300.20000|      99.90000|2026-01-15T09:02:00|      |',
+    ''
+  ].join('\r\n');
+
+  assert.deepEqual(autoDetectMapping(text), MAPPING);
+  const result = parseIpkt(text, MAPPING);
+  assert.equal(result.issues.length, 0);
+  assert.equal(formatTxt(result.records), [
+    '1001 500123.45678 5400456.78901 101.23456',
+    'MQ1.8-BODEN.15 500200.10000 5400300.20000 99.90000'
+  ].join('\n'));
 });

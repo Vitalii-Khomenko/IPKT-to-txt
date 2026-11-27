@@ -1,84 +1,115 @@
-# IPKT to TXT Converter
+<div align="center">
 
-IPKT to TXT Converter is a dependency-free, offline browser tool for converting survey-point data from an <code>.ipkt</code> file into a simple TXT format:
+# ◈ IPKT → TXT
 
-    POINT_NAME X Y [Z]
+**Offline survey-point converter for `.ipkt` files**
 
-The generated <code>ipkt_to_txt.html</code> can be opened directly in a modern browser. Files remain on the local device and are never sent to a server.
+Drop an IPKT export, get a clean `POINT X Y Z` text file. Single HTML file · zero dependencies · nothing leaves your machine.
+
+[![check](https://github.com/Vitalii-Khomenko/IPKT-to-txt/actions/workflows/check.yml/badge.svg)](https://github.com/Vitalii-Khomenko/IPKT-to-txt/actions/workflows/check.yml)
+![version](https://img.shields.io/badge/version-3.0.0-22d3ee?style=flat-square)
+![runtime](https://img.shields.io/badge/runtime-browser-0d1117?style=flat-square)
+![dependencies](https://img.shields.io/badge/dependencies-0-34d399?style=flat-square)
+![network](https://img.shields.io/badge/network-none-a78bfa?style=flat-square)
+![license](https://img.shields.io/badge/data-stays%20local-fbbf24?style=flat-square)
+
+<img src="docs/screenshot-dark.png" alt="IPKT to TXT converter, dark theme" width="860">
+
+</div>
+
+---
+
+## Quick start
+
+1. Download **[`ipkt_to_txt.html`](ipkt_to_txt.html)**.
+2. Open it in any modern browser (Chrome, Firefox, Edge, Safari). No install, no server.
+3. Drop an `.ipkt` file onto the page.
+4. Check the preview, then click **Download TXT**.
+
+That's it. Encoding and column layout are detected automatically.
+
+```
+input   000001|  |      |  |      |      |           FP1.2|YXZ|  500123.45678| 5400456.78901|     101.23456|…
+output  FP1.2 500123.45678 5400456.78901 101.23456
+```
 
 ## Features
 
-- Strictly imports one local <code>.ipkt</code> file up to 10 MB.
-- Decodes UTF-8, Windows-1251, or automatically tries UTF-8 before Windows-1251.
-- Maps point name, X, Y, and Z from zero-based pipe-separated column indexes.
-- Auto-detects the common <code>YXZ</code> marker layout and provides a tap-to-assign sample row.
-- Validates mappings, coordinates, line sizes, and output limits before export.
-- Normalizes point-name whitespace to hyphens and preserves coordinate precision.
-- Safely omits an empty Z field.
-- Supports keyboard-accessible selection, drag and drop, progress states, cancel requests, and a light/dark theme.
-- Builds a portable standalone HTML artifact with no runtime dependencies.
+| | |
+|---|---|
+| **One-drop workflow** | Loading a file auto-detects the encoding and columns and converts it right away. |
+| **Smart column detection** | Finds the `YXZ` / `XYZ` marker. Without a marker, it falls back to a statistical guess (text column plus the three largest numeric columns). |
+| **Encoding auto-detect** | Detects UTF-8, Windows-1252 (Western/German: `ä ö ü ß`) and Windows-1251 (Cyrillic). You can override it by hand. |
+| **Visual mapping** | The first data row shows as color-coded cells. Click a cell to assign it to Point / X / Y / Z. |
+| **Live re-conversion** | Changing a column number or the encoding updates the preview right away. |
+| **Validation report** | Counts points, skipped rows and points without Z, and lists each skipped line with its reason. |
+| **Precision-safe** | Keeps coordinates exactly as written (no float rounding). Decimal commas become dots. |
+| **Export** | Download as `.txt` or copy to the clipboard. |
+| **Dark / light theme** | Follows your system theme. The toggle is remembered. |
 
-## Security and privacy
+## Output format
 
-All parsing and exporting is performed locally by the browser. The application has no network requests, analytics, remote scripts, backend, or third-party dependencies.
+```
+POINT_NAME X Y [Z]
+```
 
-Imported data is never rendered as HTML. File content, point names, column values, and status values are added through DOM text nodes. The generated artifact includes a restrictive Content Security Policy with hashes for its generated script and styles.
+- Single-space separated, one point per line, LF line endings, UTF-8.
+- Spaces inside point names become hyphens (`2970CV 2069` → `2970CV-2069`).
+- If Z is empty, the line has three fields.
 
-The app rejects files over 10 MB, invalid mappings, non-finite or malformed decimal coordinates, very long input lines, and more than 100,000 output rows. These limits reduce memory and responsiveness risks on mobile devices.
+## IPKT input
 
-## Input and mapping
+IPKT rows are `|`-separated, and lines starting with `#` are comments. Column numbers start at **0**:
 
-IPKT data rows are pipe-separated. The default mapping matches a common layout:
+| Field | Default column | Typical header |
+|---|:---:|---|
+| Point name | `6` | `<---Punktnummer---->` |
+| X (Easting / Rechtswert) | `8` | `<-RechtsWert->` |
+| Y (Northing / Hochwert) | `9` | `<--HochWert-->` |
+| Z (Height / Höhe) | `10` | `<----Höhe---->` |
 
-| Field | Default column |
-|---|---:|
-| Point name | 6 |
-| X coordinate | 8 |
-| Y coordinate | 9 |
-| Z coordinate | 10 |
+The mapping you use last is remembered in the browser.
 
-For files containing a marker such as <code>YXZ</code>, Auto-detect maps the point column immediately before the marker and the coordinate columns immediately after it. Always confirm the result using the visible sample row.
+## Security & privacy
 
-Example input:
+- **No network access at all.** A strict Content Security Policy (`default-src 'none'`, `connect-src 'none'`) is embedded in the page.
+- Script and styles are pinned by **SHA-256 hashes** that the build generates.
+- File contents are only ever inserted as text nodes, never as HTML.
+- Hard limits: 10 MB per file, 8 KB per line, 100,000 output rows.
 
-    000001| | | | | | 2970CV 2069 |YXZ|3508253.31900|5709675.01100|209.22400|
-
-Example output:
-
-    2970CV-2069 3508253.31900 5709675.01100 209.22400
-
-## Project layout
-
-    src/
-      template.html  Accessible HTML source template
-      styles.css     Responsive styles and focus states
-      core.js        Parsing, decoding, validation, detection, and formatting logic
-      app.js         Browser UI and local-file lifecycle
-    scripts/
-      build.mjs      Generates the standalone HTML artifact
-    tests/
-      core.test.mjs  Unit tests for the converter logic
-      build.test.mjs Build, syntax, unsafe-sink, and CSP validation
-    ipkt_to_txt.html Generated standalone application
-
-Edit files under <code>src/</code>. Do not edit the generated <code>ipkt_to_txt.html</code> directly.
+> **Note for developers:** never edit `ipkt_to_txt.html` by hand. If its hashes stop matching its content, the browser silently blocks the whole app. Always run `npm run build` (see below).
 
 ## Development
 
-Node.js 20 or later is needed only for development and verification. No package installation is required.
+Requires Node.js ≥ 20. No `npm install` is needed, because there are no dependencies.
 
-    npm run build
-    npm test
-    npm run check
+```bash
+npm run build    # src/ → ipkt_to_txt.html (inlines JS/CSS, computes CSP hashes)
+npm test         # unit tests + build integrity test
+npm run check    # build + test
+npm run verify   # fails if the committed ipkt_to_txt.html is stale
+```
 
-The <code>check</code> command rebuilds the standalone artifact and runs the complete test suite.
+CI (GitHub Actions) runs `check` and `verify` on every push and pull request.
 
-## Verification
+```
+src/
+  template.html   page markup (placeholders for CSP, styles, script)
+  styles.css      technical dark/light theme
+  core.js         pure logic: decoding, parsing, detection, formatting
+  app.js          browser UI and state
+scripts/
+  build.mjs       bundler + CSP hash generator (+ --check mode)
+tests/
+  core.test.mjs   converter logic
+  build.test.mjs  artifact integrity (CSP hashes, no innerHTML, valid JS)
+docs/             screenshots
+```
 
-Tests cover mapping validation, strict coordinate parsing, point normalization, comments and missing-Z handling, malformed-row rejection, YXZ auto-detection, decoding, safe filenames, generated JavaScript syntax, unsafe HTML sink absence, and CSP hash integrity.
+See [`TECHNICAL_SPECIFICATION.md`](TECHNICAL_SPECIFICATION.md) for requirements, [`CHANGELOG.md`](CHANGELOG.md) for release notes, and [`EXTENSIONS.md`](EXTENSIONS.md) for the roadmap.
 
-The converter is also checked against the project’s local <code>2970_R.ipkt</code> and <code>2970_R.txt</code> sample pair when those ignored fixtures are available.
-
-## License
-
-MIT.
+<details>
+<summary>Light theme</summary>
+<br>
+<img src="docs/screenshot-light.png" alt="IPKT to TXT converter, light theme" width="860">
+</details>
